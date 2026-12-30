@@ -2,6 +2,9 @@
 
 interface Window {
   koprima: {
+    getAuthStatus: () => Promise<{ configured: boolean }>;
+    setupAdmin: (username: string, password: string) => Promise<{ success: boolean }>;
+    login: (username: string, password: string) => Promise<{ success: boolean }>;
     getAppInfo: () => Promise<{
       name: string;
       version: string;
