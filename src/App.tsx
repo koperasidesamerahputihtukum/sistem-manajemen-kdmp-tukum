@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Activity, Archive, ArrowDownToLine, ArrowUpFromLine, Bell, BookOpen,
   BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronDown,
@@ -50,7 +50,7 @@ function App() {
 
   const sections = [...new Set(navigation.map((item) => item.section))];
 
-  async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAuthError("");
     setAuthBusy(true);
