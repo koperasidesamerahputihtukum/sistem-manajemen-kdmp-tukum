@@ -154,7 +154,8 @@ ipcMain.handle("backup:import", async () => {
   let check;
   try {
     check = new Database(source, { readonly: true });
-    check.pragma("quick_check");
+    const integrity = check.pragma("quick_check", { simple: true });
+    if (integrity !== "ok") throw new Error("Integritas database backup tidak valid.");
     const tables = check.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
     if (!tables.some((table) => table.name === "admin_users") ||
         !tables.some((table) => table.name === "app_settings")) {
