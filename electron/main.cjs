@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
+const crypto = require("node:crypto");
 const Database = require("better-sqlite3");
 
 let mainWindow;
@@ -65,8 +66,8 @@ function createWindow() {
     }
   });
 
-  if (process.env.VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
+  if (!app.isPackaged) {
+    mainWindow.loadURL("http://127.0.0.1:5173");
   } else {
     mainWindow.loadFile(path.join(__dirname, "..", "dist", "index.html"));
   }
@@ -88,6 +89,44 @@ ipcMain.handle("app:info", () => {
     backupsPath: paths.backups,
     onlineRequired: false
   };
+});
+
+ipcMain.handle("auth:status", () => ({
+  configured: Boolean(db.prepare("SELECT id FROM admin_users WHERE id = 1").get())
+}));
+
+ipcMain.handle("auth:setup", (_event, username, password) => {
+  const cleanUsername = String(username || "").trim();
+  const cleanPassword = String(password || "");
+  if (!/^[a-zA-Z0-9._-]{4,32}$/.test(cleanUsername)) {
+    throw new Error("Username harus 4-32 karakter dan hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung.");
+  }
+  if (cleanPassword.length < 10) throw new Error("Password minimal 10 karakter.");
+  if (db.prepare("SELECT id FROM admin_users LIMIT 1").get()) {
+    throw new Error("Akun Admin sudah dibuat. Pembuatan akun awal hanya dapat dilakukan sekali.");
+  }
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(cleanPassword, salt, 64).toString("hex");
+  db.prepare("INSERT INTO admin_users (id, username, password_hash, must_change_password) VALUES (1, ?, ?, 0)")
+    .run(cleanUsername, salt + ":" + hash);
+  db.prepare("INSERT INTO activity_logs (action, description) VALUES (?, ?)")
+    .run("ADMIN_SETUP", "Akun Admin utama dibuat.");
+  return { success: true };
+});
+
+ipcMain.handle("auth:login", (_event, username, password) => {
+  const user = db.prepare("SELECT username, password_hash FROM admin_users WHERE id = 1").get();
+  if (!user || user.username !== String(username || "").trim()) return { success: false };
+  const [salt, storedHash] = user.password_hash.split(":");
+  const suppliedHash = crypto.scryptSync(String(password || ""), salt, 64).toString("hex");
+  const a = Buffer.from(storedHash, "hex");
+  const b = Buffer.from(suppliedHash, "hex");
+  const valid = a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (valid) {
+    db.prepare("INSERT INTO activity_logs (action, description) VALUES (?, ?)")
+      .run("ADMIN_LOGIN", "Admin berhasil masuk.");
+  }
+  return { success: valid };
 });
 
 ipcMain.handle("backup:export", async () => {
@@ -126,6 +165,7 @@ ipcMain.handle("backup:import", async () => {
   }
 
   db.pragma("wal_checkpoint(TRUNCATE)");
+  db.pragma("wal_checkpoint(TRUNCATE)");
   db.close();
   const safetyCopy = path.join(paths.backups, `before-restore-${Date.now()}.db`);
   if (fs.existsSync(paths.database)) fs.copyFileSync(paths.database, safetyCopy);
@@ -133,6 +173,8 @@ ipcMain.handle("backup:import", async () => {
   db = new Database(paths.database);
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
+  app.relaunch();
+  app.exit(0);
   return { canceled: false, restored: true, safetyCopy };
 });
 
