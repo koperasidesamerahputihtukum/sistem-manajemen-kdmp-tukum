@@ -7,5 +7,10 @@ contextBridge.exposeInMainWorld("koprima", {
   login: (username, password) => ipcRenderer.invoke("auth:login", username, password),
   exportBackup: () => ipcRenderer.invoke("backup:export"),
   importBackup: () => ipcRenderer.invoke("backup:import"),
-  logActivity: (action, description) => ipcRenderer.invoke("app:log", action, description)
+  logActivity: (action, description) => ipcRenderer.invoke("app:log", action, description),
+  listLetters: () => ipcRenderer.invoke("letters:list"),
+  saveLetter: (payload) => ipcRenderer.invoke("letters:save", payload),
+  deleteLetter: (id) => ipcRenderer.invoke("letters:delete", id),
+  getLetterSettings: () => ipcRenderer.invoke("letters:settings:get"),
+  saveLetterSettings: (payload) => ipcRenderer.invoke("letters:settings:save", payload)
 });
