@@ -3,7 +3,8 @@ import {
   Activity, Archive, ArrowDownToLine, ArrowUpFromLine, Bell, BookOpen,
   BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronDown,
   CircleHelp, FileText, FolderOpen, LayoutDashboard, Menu,
-  Package, Settings, ShieldCheck, Users, X, LockKeyhole
+  Package, Settings, ShieldCheck, Users, X, LockKeyhole,
+  Plus, Search, Pencil, Trash2, Printer, Save, ArrowLeft
 } from "lucide-react";
 
 type AppInfo = Awaited<ReturnType<typeof window.koprima.getAppInfo>>;
@@ -32,11 +33,52 @@ function App() {
   const [active, setActive] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [backupMessage, setBackupMessage] = useState("");
+  const [letters, setLetters] = useState<LetterRecord[]>([]);
+  const [letterSearch, setLetterSearch] = useState("");
+  const [letterFormOpen, setLetterFormOpen] = useState(false);
+  const [editingLetter, setEditingLetter] = useState<number | null>(null);
+  const [letterMessage, setLetterMessage] = useState("");
+  const emptyLetter = { letter_type:"Keluar", subject:"", nature:"Biasa", attachment:"", recipient:"", event_day:"", event_date:"", event_time:"", event_place:"", body:"", signatory:"", status:"Draft" };
+  const [letterForm, setLetterForm] = useState(emptyLetter);
 
   useEffect(() => {
     window.koprima.getAppInfo().then(setInfo);
     window.koprima.getAuthStatus().then((status) => setAuthConfigured(status.configured));
   }, []);
+
+  useEffect(() => {
+    if (authenticated && active === "Persuratan") {
+      window.koprima.listLetters().then(setLetters).catch(() => setLetterMessage("Gagal memuat arsip surat."));
+    }
+  }, [authenticated, active]);
+
+  async function saveLetter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      const saved = await window.koprima.saveLetter({ ...letterForm, ...(editingLetter ? { id: editingLetter } : {}) });
+      setLetters(await window.koprima.listLetters());
+      setLetterMessage(editingLetter ? "Surat berhasil diperbarui." : `Surat ${saved.letter_number} berhasil disimpan.`);
+      setLetterForm(emptyLetter);
+      setEditingLetter(null);
+      setLetterFormOpen(false);
+    } catch (error) {
+      setLetterMessage(error instanceof Error ? error.message : "Surat gagal disimpan.");
+    }
+  }
+
+  function editLetter(letter: LetterRecord) {
+    setLetterForm({ letter_type:letter.letter_type, subject:letter.subject, nature:letter.nature, attachment:letter.attachment, recipient:letter.recipient, event_day:letter.event_day, event_date:letter.event_date, event_time:letter.event_time, event_place:letter.event_place, body:letter.body, signatory:letter.signatory, status:letter.status });
+    setEditingLetter(letter.id);
+    setLetterFormOpen(true);
+    setLetterMessage("");
+  }
+
+  async function removeLetter(id: number) {
+    if (!window.confirm("Hapus surat ini dari arsip KOPRIMA?")) return;
+    await window.koprima.deleteLetter(id);
+    setLetters(await window.koprima.listLetters());
+    setLetterMessage("Surat berhasil dihapus.");
+  }
 
   async function exportBackup() {
     const result = await window.koprima.exportBackup();
@@ -164,6 +206,44 @@ function App() {
               </div>
               <section className="panel system-panel"><div className="panel-heading"><div><h2>Status Sistem</h2><p>Informasi lingkungan aplikasi</p></div><ShieldCheck size={19} /></div><div className="system-details"><div><span>Status database</span><strong><i className="status-dot" /> SQLite Lokal</strong></div><div><span>Koneksi internet</span><strong>Tidak diperlukan</strong></div><div><span>Versi aplikasi</span><strong>{info?.version ?? "0.1.0"}</strong></div><div><span>Platform</span><strong>{info?.platform ?? "Windows"}</strong></div></div></section>
             </>
+          ) : active === "Persuratan" ? (
+            <div className="letters-module">
+              <section className="panel">
+                <div className="panel-heading">
+                  <div><h2>Administrasi Persuratan</h2><p>Kelola surat masuk, surat keluar, dan arsip surat KDMP Tukum.</p></div>
+                  <button className="primary-button" onClick={() => { setLetterForm(emptyLetter); setEditingLetter(null); setLetterFormOpen(true); setLetterMessage(""); }}><Plus size={16}/> Buat Surat</button>
+                </div>
+                {letterMessage && <div className="inline-message">{letterMessage}</div>}
+                {letterFormOpen ? (
+                  <form className="letter-form" onSubmit={saveLetter}>
+                    <div className="letter-form-heading"><div><h2>{editingLetter ? "Ubah Surat" : "Buat Surat Baru"}</h2><p>Nomor surat dibuat otomatis saat disimpan.</p></div><button type="button" className="secondary-button" onClick={() => setLetterFormOpen(false)}><ArrowLeft size={15}/> Kembali ke arsip</button></div>
+                    <div className="letter-fields">
+                      <label>Jenis Surat<select value={letterForm.letter_type} onChange={e=>setLetterForm({...letterForm,letter_type:e.target.value})}><option>Keluar</option><option>Masuk</option></select></label>
+                      <label>Sifat Surat<select value={letterForm.nature} onChange={e=>setLetterForm({...letterForm,nature:e.target.value})}><option>Biasa</option><option>Penting</option><option>Segera</option><option>Rahasia</option></select></label>
+                      <label className="field-wide">Perihal Surat<input required value={letterForm.subject} onChange={e=>setLetterForm({...letterForm,subject:e.target.value})} placeholder="Masukkan perihal surat"/></label>
+                      <label>Nomor Lampiran<input value={letterForm.attachment} onChange={e=>setLetterForm({...letterForm,attachment:e.target.value})} placeholder="Contoh: 1 berkas"/></label>
+                      <label>Tujuan / Pengirim<input value={letterForm.recipient} onChange={e=>setLetterForm({...letterForm,recipient:e.target.value})} placeholder="Nama instansi atau pihak terkait"/></label>
+                      <label>Hari Kegiatan<input value={letterForm.event_day} onChange={e=>setLetterForm({...letterForm,event_day:e.target.value})} placeholder="Contoh: Senin"/></label>
+                      <label>Tanggal<input type="date" value={letterForm.event_date} onChange={e=>setLetterForm({...letterForm,event_date:e.target.value})}/></label>
+                      <label>Waktu<input value={letterForm.event_time} onChange={e=>setLetterForm({...letterForm,event_time:e.target.value})} placeholder="08.00 WIB"/></label>
+                      <label>Tempat<input value={letterForm.event_place} onChange={e=>setLetterForm({...letterForm,event_place:e.target.value})} placeholder="Lokasi kegiatan"/></label>
+                      <label className="field-wide">Isi Surat<textarea rows={10} value={letterForm.body} onChange={e=>setLetterForm({...letterForm,body:e.target.value})} placeholder="Tuliskan isi surat. Pisahkan paragraf dengan baris kosong."/></label>
+                      <label>Nama Penandatangan<input value={letterForm.signatory} onChange={e=>setLetterForm({...letterForm,signatory:e.target.value})} placeholder="Nama lengkap"/></label>
+                      <label>Status<select value={letterForm.status} onChange={e=>setLetterForm({...letterForm,status:e.target.value})}><option>Draft</option><option>Final</option><option>Terkirim</option></select></label>
+                    </div>
+                    <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Surat</button><button type="button" className="secondary-button" onClick={()=>{setLetterForm(emptyLetter);setEditingLetter(null);setLetterFormOpen(false);}}>Batal</button></div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="letter-toolbar"><div className="search-box"><Search size={16}/><input value={letterSearch} onChange={e=>setLetterSearch(e.target.value)} placeholder="Cari nomor atau perihal surat..."/></div><span>{letters.length} surat tersimpan</span></div>
+                    <div className="table-wrap"><table className="data-table"><thead><tr><th>Nomor Surat</th><th>Perihal</th><th>Jenis</th><th>Tujuan / Pengirim</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+                      {letters.filter(l=>`${l.letter_number} ${l.subject} ${l.recipient}`.toLowerCase().includes(letterSearch.toLowerCase())).map(letter=><tr key={letter.id}><td><strong>{letter.letter_number}</strong></td><td>{letter.subject}</td><td>{letter.letter_type}</td><td>{letter.recipient || "—"}</td><td><span className="letter-status">{letter.status}</span></td><td><div className="table-actions"><button title="Ubah" onClick={()=>editLetter(letter)}><Pencil size={15}/></button><button title="Hapus" onClick={()=>removeLetter(letter.id)}><Trash2 size={15}/></button></div></td></tr>)}
+                      {letters.length===0 && <tr><td colSpan={6} className="table-empty">Belum ada surat. Klik “Buat Surat” untuk menambahkan arsip pertama.</td></tr>}
+                    </tbody></table></div>
+                  </>
+                )}
+              </section>
+            </div>
           ) : active === "Pengaturan" ? (
             <div className="settings-grid">
               <section className="panel"><div className="panel-heading"><div><h2>Profil Koperasi</h2><p>Identitas Koperasi Desa Merah Putih Tukum</p></div><Settings size={19} /></div><div className="profile-preview"><div className="profile-logo">KDMP</div><div><strong>Koperasi Desa Merah Putih Tukum</strong><span>Kecamatan Tekung, Kabupaten Lumajang</span></div></div><p className="muted-text">Pengaturan detail profil dan kop surat akan dikembangkan pada tahap berikutnya.</p></section>
