@@ -1,5 +1,9 @@
 /// <reference types="vite/client" />
 
+
+type LetterRecord = { id:number; letter_number:string; letter_type:string; subject:string; nature:string; attachment:string; recipient:string; event_day:string; event_date:string; event_time:string; event_place:string; body:string; signatory:string; status:string; created_at:string; updated_at:string };
+type LetterSettings = { id:number; organization_name:string; address:string; phone:string; email:string; village_line:string; logo_data_url:string; numbering_format:string; signatory:string };
+
 interface Window {
   koprima: {
     getAuthStatus: () => Promise<{ configured: boolean }>;
@@ -17,5 +21,11 @@ interface Window {
     exportBackup: () => Promise<{ canceled: boolean; filePath?: string }>;
     importBackup: () => Promise<{ canceled: boolean; restored?: boolean; safetyCopy?: string }>;
     logActivity: (action: string, description: string) => Promise<boolean>;
+    listLetters: () => Promise<LetterRecord[]>;
+    saveLetter: (payload: Partial<LetterRecord>) => Promise<LetterRecord>;
+    deleteLetter: (id: number) => Promise<{ success: boolean }>;
+    getLetterSettings: () => Promise<LetterSettings>;
+    saveLetterSettings: (payload: LetterSettings) => Promise<LetterSettings>;
+
   };
 }
