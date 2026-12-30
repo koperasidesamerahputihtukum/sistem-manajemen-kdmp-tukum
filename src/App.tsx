@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import {
   Activity, Archive, ArrowDownToLine, ArrowUpFromLine, Bell, BookOpen,
   BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronDown,
-  CircleHelp, FileText, FolderOpen, LayoutDashboard, LogOut, Menu,
-  Package, Search, Settings, ShieldCheck, Users, X
+  CircleHelp, FileText, FolderOpen, LayoutDashboard, Menu,
+  Package, Settings, ShieldCheck, Users, X, LockKeyhole
 } from "lucide-react";
 
 type AppInfo = Awaited<ReturnType<typeof window.koprima.getAppInfo>>;
@@ -22,12 +22,20 @@ const navigation = [
 
 function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const [authConfigured, setAuthConfigured] = useState<boolean | null>(null);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
   const [active, setActive] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [backupMessage, setBackupMessage] = useState("");
 
   useEffect(() => {
     window.koprima.getAppInfo().then(setInfo);
+    window.koprima.getAuthStatus().then((status) => setAuthConfigured(status.configured));
   }, []);
 
   async function exportBackup() {
@@ -41,6 +49,54 @@ function App() {
   }
 
   const sections = [...new Set(navigation.map((item) => item.section))];
+
+  async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthError("");
+    setAuthBusy(true);
+    try {
+      if (!authConfigured) {
+        if (password !== confirmPassword) throw new Error("Konfirmasi password tidak sama.");
+        await window.koprima.setupAdmin(username, password);
+        setAuthConfigured(true);
+        setAuthenticated(true);
+        await window.koprima.logActivity("ADMIN_SETUP", "Admin utama dikonfigurasi.");
+      } else {
+        const result = await window.koprima.login(username, password);
+        if (!result.success) throw new Error("Username atau password tidak sesuai.");
+        setAuthenticated(true);
+      }
+      setPassword("");
+      setConfirmPassword("");
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Terjadi kesalahan autentikasi.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  if (authConfigured === null) {
+    return <div className="auth-screen"><div className="auth-card"><div className="brand-mark auth-mark">K</div><h1>KOPRIMA</h1><p>Menyiapkan keamanan aplikasi lokal...</p></div></div>;
+  }
+
+  if (!authenticated) {
+    return <div className="auth-screen">
+      <form className="auth-card" onSubmit={submitAuth}>
+        <div className="brand-mark auth-mark">K</div>
+        <div className="auth-eyebrow">KDMP TUKUM · DESKTOP MANAGEMENT</div>
+        <h1>{authConfigured ? "Selamat Datang" : "Buat Akun Admin"}</h1>
+        <p>{authConfigured ? "Masuk untuk mengelola administrasi koperasi." : "Buat satu akun Admin utama untuk mengamankan KOPRIMA pada perangkat ini."}</p>
+        <label>Username</label>
+        <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required minLength={4} maxLength={32} />
+        <label>Password</label>
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={authConfigured ? "current-password" : "new-password"} required minLength={10} />
+        {!authConfigured && <><label>Konfirmasi Password</label><input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" required minLength={10} /><small>Password minimal 10 karakter.</small></>}
+        {authError && <div className="auth-error">{authError}</div>}
+        <button className="auth-submit" type="submit" disabled={authBusy}>{authBusy ? "Memproses..." : authConfigured ? "Masuk ke KOPRIMA" : "Buat Admin dan Masuk"}</button>
+        <div className="auth-local"><LockKeyhole size={14} /> Autentikasi tersimpan di database lokal</div>
+      </form>
+    </div>;
+  }
 
   return (
     <div className="app-shell">
