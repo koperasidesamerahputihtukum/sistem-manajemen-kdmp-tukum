@@ -543,7 +543,7 @@ function App() {
                     </div>
                     <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Surat</button><button type="button" className="secondary-button" onClick={()=>window.print()}><FileText size={16}/> Cetak / Simpan PDF</button><button type="button" className="secondary-button" onClick={()=>{setLetterForm(emptyLetter);setEditingLetter(null);setLetterFormOpen(false);}}>Batal</button></div>
                     <style>{`@page { size: ${paperSize === "F4" ? "215mm 330mm" : "A4"} portrait; margin: 15mm; }`}</style>
-                    <article className="print-document letter-preview-screen"><div className="preview-caption">PRATINJAU HASIL SURAT</div>
+                    <article className="print-document letter-preview-screen" style={{width:paperSize==="F4"?"215mm":"210mm",minHeight:paperSize==="F4"?"330mm":"297mm"}}><div className="preview-caption">PRATINJAU HASIL SURAT</div>
                       <header className="print-letterhead">
                         {letterSettings.logo_data_url && <img className="print-logo" src={letterSettings.logo_data_url} alt="Logo koperasi"/>}
                         <h1>{letterSettings.organization_name}</h1><p>{letterSettings.address}</p>
