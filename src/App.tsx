@@ -115,10 +115,6 @@ function App() {
 
   const closingText = "Demikian surat ini kami sampaikan, atas perhatiannya kami sampaikan terima kasih.";
   const hasEventDetails = Boolean(letterForm.event_date || letterForm.event_time || letterForm.event_place);
-  const previewLetterBody = [
-    letterForm.body.trim(),
-    closingText
-  ].filter(Boolean).join("\n\n");
 
   const sections = [...new Set(navigation.map((item) => item.section))];
 
