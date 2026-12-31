@@ -1,0 +1,114 @@
+interface Env { DB: D1Database }
+interface D1Result<T = Record<string, unknown>> { results: T[]; success: boolean }
+interface D1Database {
+  prepare(query: string): { bind(...values: unknown[]): { first<T = Record<string, unknown>>(): Promise<T | null>; all<T = Record<string, unknown>>(): Promise<D1Result<T>>; run(): Promise<unknown> }; first<T = Record<string, unknown>>(): Promise<T | null>; all<T = Record<string, unknown>>(): Promise<D1Result<T>>; run(): Promise<unknown> };
+}
+interface AdminRow { id: number; username: string; password_hash: string }
+interface SessionRow { token_hash: string; expires_at: string }
+const json = (data: unknown, status = 200, headers: HeadersInit = {}) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers } });
+const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+const randomHex = (length = 32) => { const bytes = new Uint8Array(length); crypto.getRandomValues(bytes); return hex(bytes); };
+const digest = async (value: string) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+async function passwordHash(password: string, salt: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 210000, hash: "SHA-256" }, key, 256);
+  return hex(new Uint8Array(bits));
+}
+function cookie(request: Request) { return request.headers.get("Cookie")?.match(/(?:^|; )koprima_session=([^;]+)/)?.[1] || ""; }
+async function authorized(request: Request, env: Env) {
+  const token = cookie(request); if (!token) return false;
+  const row = await env.DB.prepare("SELECT token_hash FROM sessions WHERE token_hash = ? AND expires_at > datetime('now')").bind(await digest(token)).first<SessionRow>();
+  return Boolean(row);
+}
+async function issueSession(env: Env) {
+  const token = randomHex(32), tokenHash = await digest(token);
+  await env.DB.prepare("INSERT INTO sessions (token_hash, expires_at) VALUES (?, datetime('now', '+7 days'))").bind(tokenHash).run();
+  return `koprima_session=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800`;
+}
+const letterColumns = "id, letter_number, letter_type, subject, nature, attachment, recipient, event_day, event_date, event_time, event_place, body, signatory, status, created_at, updated_at";
+export const onRequest = async ({ request, env }: { request: Request; env: Env }) => {
+  try {
+    if (!env.DB) return json({ error: "Database Cloudflare D1 belum terhubung. Hubungkan binding bernama DB dan jalankan migrasi database." }, 503);
+    const url = new URL(request.url), path = url.pathname.replace(/^\/api\/?/, "");
+    if (path === "auth/status" && request.method === "GET") {
+      const admin = await env.DB.prepare("SELECT id FROM admin_users WHERE id = 1").first();
+      return json({ configured: Boolean(admin), authenticated: await authorized(request, env) });
+    }
+    if (path === "auth/setup" && request.method === "POST") {
+      const body = await request.json() as { username?: string; password?: string };
+      const username = String(body.username || "").trim(), password = String(body.password || "");
+      if (!/^[a-zA-Z0-9._-]{4,32}$/.test(username)) return json({ error: "Username harus 4–32 karakter dan hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung." }, 400);
+      if (password.length < 10) return json({ error: "Password minimal 10 karakter." }, 400);
+      const exists = await env.DB.prepare("SELECT id FROM admin_users WHERE id = 1").first();
+      if (exists) return json({ error: "Akun Admin sudah dibuat. Pembuatan akun awal hanya dapat dilakukan sekali." }, 409);
+      const salt = randomHex(16), hash = await passwordHash(password, salt);
+      await env.DB.prepare("INSERT INTO admin_users (id, username, password_hash) VALUES (1, ?, ?)").bind(username, salt + ":" + hash).run();
+      await env.DB.prepare("INSERT INTO activity_logs (action, description) VALUES ('ADMIN_SETUP', 'Akun Admin utama dibuat.')").run();
+      return json({ success: true }, 200, { "Set-Cookie": await issueSession(env) });
+    }
+    if (path === "auth/login" && request.method === "POST") {
+      const body = await request.json() as { username?: string; password?: string };
+      const admin = await env.DB.prepare("SELECT id, username, password_hash FROM admin_users WHERE id = 1").first<AdminRow>();
+      if (!admin || admin.username !== String(body.username || "").trim()) return json({ success: false }, 401);
+      const [salt, stored] = admin.password_hash.split(":");
+      const supplied = await passwordHash(String(body.password || ""), salt);
+      if (supplied !== stored) return json({ success: false }, 401);
+      await env.DB.prepare("INSERT INTO activity_logs (action, description) VALUES ('ADMIN_LOGIN', 'Admin berhasil masuk.')").run();
+      return json({ success: true }, 200, { "Set-Cookie": await issueSession(env) });
+    }
+    if (path === "auth/logout" && request.method === "POST") {
+      const token = cookie(request); if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await digest(token)).run();
+      return json({ success: true }, 200, { "Set-Cookie": "koprima_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0" });
+    }
+    if (!(await authorized(request, env))) return json({ error: "Sesi Admin tidak valid. Silakan masuk kembali." }, 401);
+    if (path === "activity" && request.method === "POST") {
+      const body = await request.json() as { action?: string; description?: string };
+      await env.DB.prepare("INSERT INTO activity_logs (action, description) VALUES (?, ?)").bind(String(body.action || "").slice(0,80), String(body.description || "").slice(0,500)).run();
+      return json(true);
+    }
+    if (path === "letters" && request.method === "GET") {
+      const result = await env.DB.prepare(`SELECT ${letterColumns} FROM letters ORDER BY id DESC`).all();
+      return json(result.results);
+    }
+    if (path === "letters" && request.method === "POST") {
+      const b = await request.json() as Record<string, unknown>;
+      if (!String(b.subject || "").trim()) return json({ error: "Perihal surat wajib diisi." }, 400);
+      const fields = ["letter_type","subject","nature","attachment","recipient","event_day","event_date","event_time","event_place","body","signatory","status"];
+      const values = fields.map(k => String(b[k] ?? ""));
+      let id = Number(b.id || 0), letterNumber = "";
+      if (id) {
+        const old = await env.DB.prepare("SELECT letter_number FROM letters WHERE id = ?").bind(id).first<{letter_number:string}>();
+        if (!old) return json({ error: "Surat tidak ditemukan." }, 404);
+        letterNumber = old.letter_number;
+        await env.DB.prepare("UPDATE letters SET letter_type=?, subject=?, nature=?, attachment=?, recipient=?, event_day=?, event_date=?, event_time=?, event_place=?, body=?, signatory=?, status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(...values,id).run();
+      } else {
+        const seq = await env.DB.prepare("SELECT COUNT(*) AS n FROM letters WHERE strftime('%Y', created_at) = strftime('%Y','now')").first<{n:number}>();
+        const number = Number(seq?.n || 0) + 1, month = String(new Date().getMonth()+1).padStart(2,"0"), year = new Date().getFullYear();
+        letterNumber = `${String(number).padStart(3,"0")}/KDMP-TKM/${month}/${year}`;
+        const result = await env.DB.prepare("INSERT INTO letters (letter_number, letter_type, subject, nature, attachment, recipient, event_day, event_date, event_time, event_place, body, signatory, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(letterNumber,...values).run();
+        id = Number((result as {meta?:{last_row_id?:number}}).meta?.last_row_id || 0);
+      }
+      return json(await env.DB.prepare(`SELECT ${letterColumns} FROM letters WHERE id=?`).bind(id).first());
+    }
+    if (path === "letters" && request.method === "DELETE") {
+      const id = Number(url.searchParams.get("id"));
+      if (!id) return json({ error: "ID surat tidak valid." }, 400);
+      await env.DB.prepare("DELETE FROM letters WHERE id=?").bind(id).run();
+      return json({ success: true });
+    }
+    if (path === "letter-settings" && request.method === "GET") {
+      const settings = await env.DB.prepare("SELECT * FROM letter_settings WHERE id=1").first();
+      return json(settings || {});
+    }
+    if (path === "letter-settings" && request.method === "POST") {
+      const b = await request.json() as Record<string, unknown>;
+      const keys = ["organization_name","address","phone","email","village_line","logo_data_url","numbering_format","signatory"];
+      await env.DB.prepare("INSERT INTO letter_settings (id) VALUES (1) ON CONFLICT(id) DO NOTHING").run();
+      await env.DB.prepare("UPDATE letter_settings SET organization_name=?, address=?, phone=?, email=?, village_line=?, logo_data_url=?, numbering_format=?, signatory=? WHERE id=1").bind(...keys.map(k=>String(b[k] ?? ""))).run();
+      return json(await env.DB.prepare("SELECT * FROM letter_settings WHERE id=1").first());
+    }
+    return json({ error: "Endpoint tidak ditemukan." }, 404);
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : "Kesalahan layanan KOPRIMA." }, 500);
+  }
+};
