@@ -14,7 +14,7 @@
 
 
 /* Pratinjau dan cetak surat A4 / F4 */
-.letter-preview-screen{display:block;margin:28px auto 0;padding:26px 34px;background:#fff;border:1px solid #e1e7e1;border-radius:8px;width:215mm;max-width:100%;min-height:330mm;color:#202923;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55;box-shadow:0 5px 22px #1b3a2410}
+.letter-preview-screen{display:block;margin:28px auto 0;padding:18mm 15mm;background:#fff;border:1px solid #e1e7e1;border-radius:8px;width:215mm;max-width:100%;min-height:330mm;color:#202923;font-family:Arial,sans-serif;font-size:10pt;line-height:1.4;box-shadow:0 5px 22px #1b3a2410}
 .preview-caption{font:700 9px 'DM Sans',sans-serif;letter-spacing:1.1px;color:#78907d;border-bottom:1px solid #edf1ed;padding-bottom:12px;margin-bottom:20px}
 .print-logo{float:left;max-width:96px;max-height:96px;object-fit:contain;margin:0 16px 8px 0}
 .print-letterhead{min-height:82px;text-align:center;margin-bottom:24px}
@@ -24,7 +24,7 @@
 .print-letter-meta{margin:18px 0 24px 52%;font-size:10pt}
 .print-letter-meta p{margin:2px 0}
 .print-document>p{margin:3px 0}
-.print-letter-body{white-space:pre-wrap;margin:18px 0;min-height:100px}
+.print-letter-body{white-space:pre-wrap;margin:10px 0;min-height:0}
 .print-signature{width:42%;margin:28px 0 0 auto;text-align:center;break-inside:avoid}
 .logo-preview{display:flex;align-items:center;gap:15px;margin-top:14px;padding:12px;background:#f7f9f7;border-radius:8px}
 .logo-preview img{width:70px;height:70px;object-fit:contain;background:#fff;border:1px solid #e5ebe5;border-radius:6px}
@@ -33,12 +33,12 @@
   body *{visibility:hidden!important}
   .print-document,.print-document *{visibility:visible!important}
   html,body{margin:0!important;padding:0!important;width:auto!important;min-width:0!important;background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .print-document{display:block!important;position:relative!important;inset:auto!important;width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#111;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55;background:#fff!important}
+  .print-document{display:block!important;position:relative!important;inset:auto!important;width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#111;font-family:Arial,sans-serif;font-size:10pt;line-height:1.35;background:#fff!important}
   .print-document,.print-document *{break-inside:auto}
   .print-signature,.print-letterhead,.print-event-details{break-inside:avoid}
   .print-letter-body{orphans:3;widows:3}
   .preview-caption{display:none}
-  .print-letterhead{text-align:center;margin-bottom:24px}
+  .print-letterhead{text-align:center;margin-bottom:12px;min-height:0}
   .print-letterhead h1{font-size:15pt;font-weight:700;margin:0 0 4px;letter-spacing:.4px}
   .print-letterhead p{font-size:9pt;margin:0 0 3px}
   .print-letterhead hr{border:0;border-top:3px double #111;margin:8px 0 0}
@@ -47,7 +47,7 @@
   .print-document>p{margin:3px 0}
   .print-letter-body{white-space:pre-wrap;margin:18px 0;min-height:100px}
   .print-signature{width:42%;margin:28px 0 0 auto;text-align:center;break-inside:avoid}
-  .print-logo{max-width:96px;max-height:96px}
+  .print-logo{max-width:75px;max-height:75px}
   .logo-preview{display:none}
 }
 
@@ -112,7 +112,7 @@
 
 /* Koreksi posisi: hanya satu penandatangan di kanan; dua/tiga memakai lebar normal */
 @media screen, print {
- .print-signature{width:100%;margin:28px 0 0;text-align:right}
+  .print-signature{width:100%;margin:18px 0 0;text-align:right}
  .print-signature .signature-date{text-align:right}
  .print-signature .signature-primary.signature-multiple{width:100%;margin-left:0;grid-template-columns:repeat(2,minmax(0,1fr))}
  .print-signature .signature-primary.signature-single{width:42%;margin-left:auto;grid-template-columns:1fr}
@@ -127,7 +127,7 @@
 
 
 /* Metadata surat: label, titik dua, dan isi selalu sejajar */
-.print-letter-meta{width:100%;margin:18px 0 24px!important;text-align:left!important}
+.print-letter-meta{width:100%;margin:10px 0 14px!important;text-align:left!important}
 .print-letter-meta p{display:grid;grid-template-columns:86px 12px minmax(0,1fr);align-items:start;column-gap:0;margin:2px 0!important}
 .print-letter-meta .meta-label{grid-column:1}
 .print-letter-meta .meta-colon{grid-column:2;text-align:center}
