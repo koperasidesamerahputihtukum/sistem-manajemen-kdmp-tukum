@@ -114,14 +114,9 @@ function App() {
   }
 
   const closingText = "Demikian surat ini kami sampaikan, atas perhatiannya kami sampaikan terima kasih.";
-  const eventDetails = [
-    letterForm.event_date ? "Hari/Tanggal: " + new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(letterForm.event_date + "T00:00:00")) : "",
-    letterForm.event_time ? "Waktu: " + letterForm.event_time : "",
-    letterForm.event_place ? "Tempat: " + letterForm.event_place : ""
-  ].filter(Boolean);
+  const hasEventDetails = Boolean(letterForm.event_date || letterForm.event_time || letterForm.event_place);
   const previewLetterBody = [
     letterForm.body.trim(),
-    eventDetails.length ? "Kegiatan tersebut akan dilaksanakan pada:\n" + eventDetails.join("\n") : "",
     closingText
   ].filter(Boolean).join("\n\n");
 
@@ -287,7 +282,7 @@ function App() {
                       </header>
                       <div className="print-letter-meta"><p><span className="meta-label">Nomor</span><span className="meta-colon">:</span><span className="meta-value">{generatedNumber || "Akan dibuat setelah disimpan"}</span></p><p><span className="meta-label">Lampiran</span><span className="meta-colon">:</span><span className="meta-value">{letterForm.attachment || "-"}</span></p><p><span className="meta-label">Perihal</span><span className="meta-colon">:</span><span className="meta-value">{letterForm.subject || "-"}</span></p></div>
                       <p>Kepada Yth.</p><p>{letterForm.recipient || "[Tujuan surat]"}</p><p>di Tempat</p>
-                      <p>Dengan hormat,</p><div className="print-letter-body">{previewLetterBody || "[Isi surat]"}</div>
+                      <p>Dengan hormat,</p><div className="print-letter-body">{letterForm.body.trim() || "[Isi surat]"}</div>{hasEventDetails && <div className="print-event-details"><p>Kegiatan tersebut akan dilaksanakan pada:</p>{letterForm.event_date && <p><span>Hari/Tanggal</span><span>:</span><span>{new Intl.DateTimeFormat("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(letterForm.event_date+"T00:00:00"))}</span></p>}{letterForm.event_time && <p><span>Waktu</span><span>:</span><span>{letterForm.event_time}</span></p>}{letterForm.event_place && <p><span>Tempat</span><span>:</span><span>{letterForm.event_place}</span></p>}</div>}<div className="print-letter-body">{closingText}</div>
                       <div className={`print-signature signature-count-${signers.length}`}><p className="signature-date">Tukum, {new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric"}).format(new Date())}</p>
                         <div className={`signature-primary ${signers.length===1 ? "signature-single" : "signature-multiple"}`}>
                           {signers.slice(0, signers.length > 2 ? 2 : signers.length).map((x,i)=><div className="signature-person" key={i}>{x.knowing && signers.length===2 && <p>Mengetahui,</p>}<p>{x.title || "[Jabatan]"}</p><br/><br/><p><strong>{x.name || "[Nama Penandatangan]"}</strong></p></div>)}
