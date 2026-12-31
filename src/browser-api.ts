@@ -1,5 +1,3 @@
-import type {} from "vite/client";
-
 const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
   const response = await fetch(`/api/${path}`, {
     ...init,
