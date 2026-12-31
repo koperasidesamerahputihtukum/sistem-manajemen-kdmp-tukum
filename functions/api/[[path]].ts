@@ -66,6 +66,20 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
       await env.DB.prepare("INSERT INTO activity_logs (action, description) VALUES (?, ?)").bind(String(body.action || "").slice(0,80), String(body.description || "").slice(0,500)).run();
       return json(true);
     }
+    if (path === "members") {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS members (id INTEGER PRIMARY KEY AUTOINCREMENT, member_number TEXT NOT NULL UNIQUE, full_name TEXT NOT NULL, national_id TEXT DEFAULT '', phone TEXT DEFAULT '', address TEXT DEFAULT '', join_date TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'Aktif', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      if(request.method==="GET") { const result=await env.DB.prepare("SELECT id,member_number,full_name,national_id,phone,address,join_date,status,created_at,updated_at FROM members ORDER BY id DESC").all(); return json(result.results); }
+      if(request.method==="POST") {
+        const b=await request.json() as Record<string,unknown>, name=String(b.full_name||"").trim();
+        if(!name) return json({error:"Nama anggota wajib diisi."},400);
+        const fields=[name,String(b.national_id||"").slice(0,16),String(b.phone||"").slice(0,30),String(b.address||"").slice(0,500),String(b.join_date||""),String(b.status||"Aktif")==="Nonaktif"?"Nonaktif":"Aktif"];
+        let id=Number(b.id||0);
+        if(id) { const old=await env.DB.prepare("SELECT id FROM members WHERE id=?").bind(id).first(); if(!old)return json({error:"Anggota tidak ditemukan."},404); await env.DB.prepare("UPDATE members SET full_name=?,national_id=?,phone=?,address=?,join_date=?,status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(...fields,id).run(); }
+        else { const year=new Date().getFullYear(), seq=await env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE member_number LIKE ?").bind("AGT-"+year+"-%").first<{n:number}>(), number="AGT-"+year+"-"+String(Number(seq?.n||0)+1).padStart(4,"0"); const result=await env.DB.prepare("INSERT INTO members (member_number,full_name,national_id,phone,address,join_date,status) VALUES (?,?,?,?,?,?,?)").bind(number,...fields).run(); id=Number((result as {meta?:{last_row_id?:number}}).meta?.last_row_id||0); }
+        return json(await env.DB.prepare("SELECT id,member_number,full_name,national_id,phone,address,join_date,status,created_at,updated_at FROM members WHERE id=?").bind(id).first());
+      }
+      if(request.method==="DELETE") { const id=Number(url.searchParams.get("id")); if(!id)return json({error:"ID anggota tidak valid."},400); await env.DB.prepare("DELETE FROM members WHERE id=?").bind(id).run(); return json({success:true}); }
+    }
     if (path === "letters" && request.method === "GET") {
       const result = await env.DB.prepare(`SELECT ${letterColumns} FROM letters ORDER BY id DESC`).all();
       return json(result.results);
