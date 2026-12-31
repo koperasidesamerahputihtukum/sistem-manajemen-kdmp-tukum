@@ -81,6 +81,41 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
       if(request.method==="DELETE") { const id=Number(url.searchParams.get("id")); if(!id)return json({error:"ID anggota tidak valid."},400); await env.DB.prepare("DELETE FROM members WHERE id=?").bind(id).run(); return json({success:true}); }
     }
 
+    if (path === "business-units") {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS business_units (id INTEGER PRIMARY KEY AUTOINCREMENT, business_name TEXT NOT NULL, business_type TEXT NOT NULL DEFAULT 'Lainnya', address TEXT DEFAULT '', person_in_charge TEXT DEFAULT '', phone TEXT DEFAULT '', start_date TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'Aktif', description TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      if (request.method === "GET") {
+        const result = await env.DB.prepare("SELECT id,business_name,business_type,address,person_in_charge,phone,start_date,status,description,created_at,updated_at FROM business_units ORDER BY business_name COLLATE NOCASE ASC").all();
+        return json(result.results);
+      }
+      if (request.method === "POST") {
+        const body = await request.json() as Record<string,unknown>;
+        const name=String(body.business_name||"").trim().slice(0,120);
+        const type=String(body.business_type||"Lainnya").trim().slice(0,80);
+        const status=String(body.status||"Aktif");
+        if(!name) return json({error:"Nama unit usaha wajib diisi."},400);
+        if(!["Aktif","Persiapan","Tidak Aktif"].includes(status)) return json({error:"Status unit usaha tidak valid."},400);
+        const fields=[name,type,String(body.address||"").slice(0,500),String(body.person_in_charge||"").slice(0,120),String(body.phone||"").slice(0,30),String(body.start_date||""),status,String(body.description||"").slice(0,2000)];
+        let id=Number(body.id||0);
+        if(id) {
+          const exists=await env.DB.prepare("SELECT id FROM business_units WHERE id=?").bind(id).first();
+          if(!exists) return json({error:"Unit usaha tidak ditemukan."},404);
+          await env.DB.prepare("UPDATE business_units SET business_name=?,business_type=?,address=?,person_in_charge=?,phone=?,start_date=?,status=?,description=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(...fields,id).run();
+        } else {
+          const result=await env.DB.prepare("INSERT INTO business_units (business_name,business_type,address,person_in_charge,phone,start_date,status,description) VALUES (?,?,?,?,?,?,?,?)").bind(...fields).run();
+          id=Number((result as {meta?:{last_row_id?:number}}).meta?.last_row_id||0);
+        }
+        return json(await env.DB.prepare("SELECT id,business_name,business_type,address,person_in_charge,phone,start_date,status,description,created_at,updated_at FROM business_units WHERE id=?").bind(id).first());
+      }
+      if (request.method === "DELETE") {
+        const id=Number(url.searchParams.get("id"));
+        if(!id) return json({error:"ID unit usaha tidak valid."},400);
+        const exists=await env.DB.prepare("SELECT id FROM business_units WHERE id=?").bind(id).first();
+        if(!exists) return json({error:"Unit usaha tidak ditemukan."},404);
+        await env.DB.prepare("DELETE FROM business_units WHERE id=?").bind(id).run();
+        return json({success:true});
+      }
+    }
+
     if (path === "inventory") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS inventory_items (id INTEGER PRIMARY KEY AUTOINCREMENT, item_code TEXT NOT NULL UNIQUE, item_name TEXT NOT NULL, category TEXT DEFAULT '', unit TEXT NOT NULL DEFAULT 'pcs', stock REAL NOT NULL DEFAULT 0, minimum_stock REAL NOT NULL DEFAULT 0, purchase_price REAL NOT NULL DEFAULT 0, selling_price REAL NOT NULL DEFAULT 0, supplier TEXT DEFAULT '', notes TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
       if (request.method === "GET") {
