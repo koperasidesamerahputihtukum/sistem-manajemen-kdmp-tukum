@@ -37,6 +37,13 @@ function App() {
   const [letters, setLetters] = useState<LetterRecord[]>([]);
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [sales, setSales] = useState<SaleRecord[]>([]);
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [inventoryFormOpen, setInventoryFormOpen] = useState(false);
+  const [editingInventory, setEditingInventory] = useState<number | null>(null);
+  const [inventoryMessage, setInventoryMessage] = useState("");
+  const emptyInventory = { item_name:"", item_code:"", category:"", unit:"pcs", stock:0, minimum_stock:0, purchase_price:0, selling_price:0, supplier:"", notes:"" };
+  const [inventoryForm, setInventoryForm] = useState(emptyInventory);
   const [saleSearch, setSaleSearch] = useState("");
   const todayForReport = new Date().toISOString().slice(0,10);
   const [reportStart, setReportStart] = useState(todayForReport.slice(0,8)+"01");
@@ -92,6 +99,9 @@ function App() {
     if (authenticated && active === "Persuratan") {
       window.koprima.listLetters().then(setLetters).catch(() => setLetterMessage("Gagal memuat arsip surat."));
     }
+    if (authenticated && active === "Manajemen Persediaan") {
+      window.koprima.listInventory().then(setInventory).catch(() => setInventoryMessage("Gagal memuat data persediaan."));
+    }
     if (authenticated && active === "Pencatatan Penjualan") {
       window.koprima.listSales().then(setSales).catch(() => setSaleMessage("Gagal memuat data penjualan."));
     }
@@ -115,6 +125,25 @@ function App() {
     if(!window.confirm("Hapus data anggota ini?")) return;
     try { await window.koprima.deleteMember(id); setMembers(await window.koprima.listMembers()); setMemberMessage("Data anggota berhasil dihapus."); }
     catch(error) { setMemberMessage(error instanceof Error?error.message:"Data anggota gagal dihapus."); }
+  }
+
+  async function saveInventory(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await window.koprima.saveInventory({...inventoryForm,...(editingInventory?{id:editingInventory}:{})});
+      setInventory(await window.koprima.listInventory());
+      setInventoryMessage(editingInventory?"Data barang berhasil diperbarui.":"Barang berhasil ditambahkan.");
+      setInventoryFormOpen(false); setEditingInventory(null); setInventoryForm(emptyInventory);
+    } catch(error) { setInventoryMessage(error instanceof Error?error.message:"Data persediaan gagal disimpan."); }
+  }
+  function editInventory(item:InventoryItem) {
+    setInventoryForm({item_name:item.item_name,item_code:item.item_code,category:item.category,unit:item.unit,stock:item.stock,minimum_stock:item.minimum_stock,purchase_price:item.purchase_price,selling_price:item.selling_price,supplier:item.supplier,notes:item.notes});
+    setEditingInventory(item.id); setInventoryFormOpen(true); setInventoryMessage("");
+  }
+  async function removeInventory(id:number) {
+    if(!window.confirm("Hapus barang ini dari persediaan?")) return;
+    try { await window.koprima.deleteInventory(id); setInventory(await window.koprima.listInventory()); setInventoryMessage("Barang berhasil dihapus."); }
+    catch(error) { setInventoryMessage(error instanceof Error?error.message:"Barang gagal dihapus."); }
   }
   async function saveSale(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -466,6 +495,30 @@ function App() {
                 )}
               </section>
             </div>
+          ) : active === "Manajemen Persediaan" ? (
+            <div className="members-module inventory-module"><section className="panel">
+              <div className="panel-heading"><div><h2>Manajemen Persediaan</h2><p>Catat barang, stok tersedia, batas minimum, harga beli, dan harga jual koperasi.</p></div><button className="primary-button" onClick={()=>{setInventoryForm(emptyInventory);setEditingInventory(null);setInventoryFormOpen(true);setInventoryMessage("");}}><Plus size={16}/> Tambah Barang</button></div>
+              {inventoryMessage && <div className="inline-message">{inventoryMessage}</div>}
+              <div className="stats-grid sales-summary"><div className="stat-card"><div className="stat-icon"><Package size={19}/></div><div className="stat-label">Jenis Barang</div><div className="stat-value">{inventory.length}</div><div className="stat-note">Barang terdaftar</div></div><div className="stat-card"><div className="stat-icon"><Bell size={19}/></div><div className="stat-label">Stok Menipis</div><div className="stat-value">{inventory.filter(i=>i.stock<=i.minimum_stock).length}</div><div className="stat-note">Di bawah batas minimum</div></div><div className="stat-card"><div className="stat-icon"><ChartNoAxesCombined size={19}/></div><div className="stat-label">Nilai Persediaan</div><div className="stat-value">{rupiah(inventory.reduce((sum,i)=>sum+i.stock*i.purchase_price,0))}</div><div className="stat-note">Stok × harga beli</div></div></div>
+              {inventoryFormOpen ? <form className="letter-form" onSubmit={saveInventory}>
+                <div className="letter-form-heading"><div><h2>{editingInventory?"Ubah Data Barang":"Tambah Barang Persediaan"}</h2><p>Isi data barang dan jumlah stok awal.</p></div><button type="button" className="secondary-button" onClick={()=>setInventoryFormOpen(false)}><ArrowLeft size={15}/> Kembali</button></div>
+                <div className="letter-fields">
+                  <label>Nama Barang<input required maxLength={120} value={inventoryForm.item_name} onChange={e=>setInventoryForm({...inventoryForm,item_name:e.target.value})}/></label>
+                  <label>Kode Barang<input maxLength={40} value={inventoryForm.item_code} onChange={e=>setInventoryForm({...inventoryForm,item_code:e.target.value})} placeholder="Otomatis jika dikosongkan"/></label>
+                  <label>Kategori<input value={inventoryForm.category} onChange={e=>setInventoryForm({...inventoryForm,category:e.target.value})}/></label>
+                  <label>Satuan<input required value={inventoryForm.unit} onChange={e=>setInventoryForm({...inventoryForm,unit:e.target.value})} placeholder="pcs / kg / liter"/></label>
+                  <label>Stok Saat Ini<input required type="number" min="0" step="any" value={inventoryForm.stock} onChange={e=>setInventoryForm({...inventoryForm,stock:Number(e.target.value)})}/></label>
+                  <label>Batas Minimum Stok<input required type="number" min="0" step="any" value={inventoryForm.minimum_stock} onChange={e=>setInventoryForm({...inventoryForm,minimum_stock:Number(e.target.value)})}/></label>
+                  <label>Harga Beli per Satuan (Rp)<input required type="number" min="0" step="1" value={inventoryForm.purchase_price} onChange={e=>setInventoryForm({...inventoryForm,purchase_price:Number(e.target.value)})}/></label>
+                  <label>Harga Jual per Satuan (Rp)<input required type="number" min="0" step="1" value={inventoryForm.selling_price} onChange={e=>setInventoryForm({...inventoryForm,selling_price:Number(e.target.value)})}/></label>
+                  <label className="field-wide">Nama Pemasok<input value={inventoryForm.supplier} onChange={e=>setInventoryForm({...inventoryForm,supplier:e.target.value})}/></label>
+                  <label className="field-wide">Catatan<textarea rows={2} value={inventoryForm.notes} onChange={e=>setInventoryForm({...inventoryForm,notes:e.target.value})}/></label>
+                </div><div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Barang</button><button type="button" className="secondary-button" onClick={()=>{setInventoryFormOpen(false);setEditingInventory(null);}}>Batal</button></div>
+              </form> : <><div className="letter-toolbar"><div className="search-box"><Search size={16}/><input value={inventorySearch} onChange={e=>setInventorySearch(e.target.value)} placeholder="Cari kode, nama, kategori, atau pemasok..."/></div><span>{inventory.length} jenis barang</span></div>
+                <div className="table-wrap"><table className="data-table"><thead><tr><th>Kode</th><th>Nama Barang</th><th>Kategori</th><th>Stok</th><th>Minimum</th><th>Harga Beli</th><th>Harga Jual</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+                  {inventory.filter(i=>(i.item_code+" "+i.item_name+" "+i.category+" "+i.supplier).toLowerCase().includes(inventorySearch.toLowerCase())).map(item=><tr key={item.id}><td><strong>{item.item_code}</strong></td><td>{item.item_name}<div className="inventory-subtext">{item.supplier||"Pemasok belum diisi"}</div></td><td>{item.category||"—"}</td><td><strong>{item.stock} {item.unit}</strong></td><td>{item.minimum_stock} {item.unit}</td><td>{rupiah(item.purchase_price)}</td><td>{rupiah(item.selling_price)}</td><td><span className={item.stock<=item.minimum_stock?"inventory-low":"letter-status"}>{item.stock<=item.minimum_stock?"Stok menipis":"Aman"}</span></td><td><div className="table-actions"><button title="Ubah barang" onClick={()=>editInventory(item)}><Pencil size={15}/></button><button title="Hapus barang" onClick={()=>removeInventory(item.id)}><Trash2 size={15}/></button></div></td></tr>)}
+                  {inventory.length===0 && <tr><td colSpan={9} className="table-empty">Belum ada barang. Klik “Tambah Barang” untuk mencatat persediaan pertama.</td></tr>}
+                </tbody></table></div></>}</section></div>
           ) : active === "Pencatatan Penjualan" ? (
             <div className="letters-module">
               <section className="panel">
