@@ -39,6 +39,7 @@ function App() {
   const [sales, setSales] = useState<SaleRecord[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [businessUnits, setBusinessUnits] = useState<BusinessUnitRecord[]>([]);
+  const [managementReportMessage, setManagementReportMessage] = useState("");
   const [businessSearch, setBusinessSearch] = useState("");
   const [businessFormOpen, setBusinessFormOpen] = useState(false);
   const [editingBusiness, setEditingBusiness] = useState<number | null>(null);
@@ -105,6 +106,9 @@ function App() {
     }
     if (authenticated && active === "Persuratan") {
       window.koprima.listLetters().then(setLetters).catch(() => setLetterMessage("Gagal memuat arsip surat."));
+    }
+    if (authenticated && active === "Laporan Manajemen") {
+      Promise.all([window.koprima.listMembers(),window.koprima.listSales(),window.koprima.listInventory(),window.koprima.listBusinessUnits(),window.koprima.getLetterSettings()]).then(([m,sa,inv,biz,settings])=>{setMembers(m);setSales(sa);setInventory(inv);setBusinessUnits(biz);setLetterSettings({...defaultLetterSettings,...settings});}).catch(()=>setManagementReportMessage("Sebagian data laporan gagal dimuat. Silakan buka kembali menu Laporan Manajemen."));
     }
     if (authenticated && active === "Administrasi Usaha") {
       window.koprima.listBusinessUnits().then(setBusinessUnits).catch(() => setBusinessMessage("Gagal memuat data unit usaha."));
@@ -193,6 +197,22 @@ function App() {
     if(!window.confirm("Hapus transaksi penjualan ini?")) return;
     try { await window.koprima.deleteSale(id); setSales(await window.koprima.listSales()); setInventory(await window.koprima.listInventory()); setSaleMessage("Transaksi berhasil dihapus."); }
     catch(error) { setSaleMessage(error instanceof Error?error.message:"Transaksi gagal dihapus."); }
+  }
+  const managementSales = sales.filter(s=>s.sale_date>=reportStart && s.sale_date<=reportEnd);
+  const managementRevenue = managementSales.reduce((sum,s)=>sum+s.items.reduce((v,i)=>v+(Number(i.quantity)||0)*(Number(i.unit_price)||0),0),0);
+  const managementCost = managementSales.reduce((sum,s)=>sum+s.items.reduce((v,i)=>v+(Number(i.purchase_price)||0)*(Number(i.quantity)||0),0),0);
+  const managementStockValue = inventory.reduce((sum,i)=>sum+(Number(i.stock)||0)*(Number(i.purchase_price)||0),0);
+  const managementLowStock = inventory.filter(i=>Number(i.stock)<=Number(i.minimum_stock));
+  function downloadManagementReport() {
+    if(!reportStart||!reportEnd||reportStart>reportEnd){setManagementReportMessage("Periode laporan tidak valid. Periksa tanggal mulai dan akhir.");return;}
+    const esc=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]||c));
+    const date=(v:string)=>new Intl.DateTimeFormat("id-ID",{day:"2-digit",month:"long",year:"numeric"}).format(new Date(v+"T00:00:00"));
+    const inventoryRows=inventory.length?inventory.map(i=>`<tr><td>${esc(i.item_code)}</td><td>${esc(i.item_name)}</td><td>${esc(i.stock)} ${esc(i.unit)}</td><td class="n">${(Number(i.purchase_price)||0).toLocaleString("id-ID")}</td><td class="n">${((Number(i.stock)||0)*(Number(i.purchase_price)||0)).toLocaleString("id-ID")}</td><td>${Number(i.stock)<=Number(i.minimum_stock)?"Stok menipis":"Aman"}</td></tr>`).join(""):'<tr><td colspan="6">Belum ada data persediaan.</td></tr>';
+    const businessRows=businessUnits.length?businessUnits.map(b=>`<tr><td>${esc(b.business_name)}</td><td>${esc(b.business_type)}</td><td>${esc(b.person_in_charge||"—")}</td><td>${esc(b.status)}</td></tr>`).join(""):'<tr><td colspan="4">Belum ada unit usaha.</td></tr>';
+    const html=`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Manajemen KOPRIMA</title><style>@page{size:215.9mm 330.2mm;margin:13mm}*{box-sizing:border-box}body{font:10px Arial,sans-serif;color:#222}header{display:flex;align-items:center;gap:14px;border-bottom:3px double #222;padding-bottom:10px}.logo{width:64px;height:64px;object-fit:contain}.kop h1{font-size:17px;margin:0 0 5px}.kop p{margin:2px 0;font-size:9px}.heading{text-align:center;margin:20px 0 12px}.heading h2{font-size:15px;margin:0 0 5px}.muted{color:#555}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.card{border:1px solid #888;padding:9px}.card b{display:block;font-size:9px;margin-bottom:6px}.card strong{font-size:15px}h3{font-size:12px;margin:17px 0 7px}table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #777;padding:5px;text-align:left}th{background:#eee}.n{text-align:right}.sign{text-align:right;margin:30px 20px 0}.sign strong{display:inline-block;margin-top:38px;text-decoration:underline}@media print{.print{display:none}}.print{padding:8px 13px;background:#245b3a;color:white;border:0;border-radius:4px;margin-bottom:10px;cursor:pointer}</style></head><body><button class="print" onclick="window.print()">Cetak / Simpan PDF</button><header>${letterSettings.logo_data_url?`<img class="logo" src="${letterSettings.logo_data_url}">`:""}<div class="kop"><h1>${esc(letterSettings.organization_name)}</h1><p>${esc(letterSettings.address)}</p><p>${esc([letterSettings.village_line,letterSettings.phone,letterSettings.email].filter(Boolean).join(" · "))}</p></div></header><div class="heading"><h2>LAPORAN MANAJEMEN KOPERASI</h2><div>Periode ${date(reportStart)} s.d. ${date(reportEnd)}</div></div><div class="cards"><div class="card"><b>OMZET PENJUALAN</b><strong>Rp ${managementRevenue.toLocaleString("id-ID")}</strong></div><div class="card"><b>ESTIMASI LABA KOTOR</b><strong>Rp ${(managementRevenue-managementCost).toLocaleString("id-ID")}</strong></div><div class="card"><b>NILAI PERSEDIAAN</b><strong>Rp ${managementStockValue.toLocaleString("id-ID")}</strong></div><div class="card"><b>ANGGOTA AKTIF</b><strong>${members.filter(m=>m.status==="Aktif").length}</strong></div><div class="card"><b>UNIT USAHA AKTIF</b><strong>${businessUnits.filter(b=>b.status==="Aktif").length}</strong></div><div class="card"><b>TRANSAKSI PENJUALAN</b><strong>${managementSales.length}</strong></div></div><h3>A. Ringkasan Penjualan</h3><table><tr><th>Jumlah transaksi</th><th>Omzet</th><th>Modal barang terjual</th><th>Estimasi laba kotor</th></tr><tr><td>${managementSales.length}</td><td class="n">Rp ${managementRevenue.toLocaleString("id-ID")}</td><td class="n">Rp ${managementCost.toLocaleString("id-ID")}</td><td class="n">Rp ${(managementRevenue-managementCost).toLocaleString("id-ID")}</td></tr></table><h3>B. Kondisi Persediaan</h3><p>Total jenis barang: ${inventory.length}. Barang dengan stok mencapai/bawah batas minimum: ${managementLowStock.length}.</p><table><thead><tr><th>Kode</th><th>Nama Barang</th><th>Stok</th><th>Harga Beli</th><th>Nilai Stok</th><th>Keterangan</th></tr></thead><tbody>${inventoryRows}</tbody></table><h3>C. Unit Usaha</h3><table><thead><tr><th>Nama Unit</th><th>Jenis</th><th>Penanggung Jawab</th><th>Status</th></tr></thead><tbody>${businessRows}</tbody></table><h3>D. Keanggotaan</h3><p>Total anggota terdaftar: <b>${members.length}</b> orang; anggota aktif: <b>${members.filter(m=>m.status==="Aktif").length}</b> orang; nonaktif: <b>${members.filter(m=>m.status!=="Aktif").length}</b> orang.</p><div class="sign">Tukum, ${date(reportEnd)}<br>Pengurus Koperasi<br><strong>${esc(letterSettings.signatory||"........................................")}</strong></div></body></html>`;
+    const win=window.open("","_blank","width=1100,height=850");
+    if(!win){setManagementReportMessage("Jendela laporan diblokir browser. Izinkan pop-up untuk situs ini.");return;}
+    win.document.write(html);win.document.close();setManagementReportMessage("Laporan siap dicetak atau disimpan sebagai PDF.");
   }
   const rupiah=(value:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(value||0);
   const saleTotal=saleItems.reduce((sum,item)=>sum+(Number(item.quantity)||0)*(Number(item.unit_price)||0),0);
@@ -525,6 +545,24 @@ function App() {
                 )}
               </section>
             </div>
+          ) : active === "Laporan Manajemen" ? (
+            <div className="members-module inventory-module"><section className="panel">
+              <div className="panel-heading"><div><h2>Laporan Manajemen</h2><p>Ringkasan kinerja koperasi berdasarkan penjualan, persediaan, keanggotaan, dan unit usaha.</p></div><button className="primary-button" onClick={downloadManagementReport}><ArrowDownToLine size={16}/> Cetak / Unduh Laporan</button></div>
+              {managementReportMessage&&<div className="inline-message">{managementReportMessage}</div>}
+              <div className="letter-toolbar"><label>Mulai periode<input type="date" value={reportStart} onChange={e=>setReportStart(e.target.value)}/></label><label>Akhir periode<input type="date" value={reportEnd} onChange={e=>setReportEnd(e.target.value)}/></label></div>
+              <div className="stats-grid sales-summary">
+                <div className="stat-card"><div className="stat-icon"><ChartNoAxesCombined size={19}/></div><div className="stat-label">Omzet Penjualan</div><div className="stat-value">{rupiah(managementRevenue)}</div><div className="stat-note">{managementSales.length} transaksi pada periode</div></div>
+                <div className="stat-card"><div className="stat-icon"><Activity size={19}/></div><div className="stat-label">Estimasi Laba Kotor</div><div className="stat-value">{rupiah(managementRevenue-managementCost)}</div><div className="stat-note">Omzet dikurangi modal barang terjual</div></div>
+                <div className="stat-card"><div className="stat-icon"><Package size={19}/></div><div className="stat-label">Nilai Persediaan</div><div className="stat-value">{rupiah(managementStockValue)}</div><div className="stat-note">Berdasarkan harga beli dan stok saat ini</div></div>
+                <div className="stat-card"><div className="stat-icon"><Users size={19}/></div><div className="stat-label">Anggota Aktif</div><div className="stat-value">{members.filter(m=>m.status==="Aktif").length}</div><div className="stat-note">Dari {members.length} anggota terdaftar</div></div>
+                <div className="stat-card"><div className="stat-icon"><BriefcaseBusiness size={19}/></div><div className="stat-label">Unit Usaha Aktif</div><div className="stat-value">{businessUnits.filter(b=>b.status==="Aktif").length}</div><div className="stat-note">Dari {businessUnits.length} unit usaha</div></div>
+                <div className="stat-card"><div className="stat-icon"><Bell size={19}/></div><div className="stat-label">Stok Perlu Perhatian</div><div className="stat-value">{managementLowStock.length}</div><div className="stat-note">Barang mencapai/bawah stok minimum</div></div>
+              </div>
+              <div className="panel-heading section-subheading"><div><h2>Ringkasan Penjualan</h2><p>Akumulasi transaksi dalam periode terpilih.</p></div></div>
+              <div className="table-wrap"><table className="data-table"><thead><tr><th>Indikator</th><th>Nilai</th></tr></thead><tbody><tr><td>Jumlah transaksi</td><td>{managementSales.length}</td></tr><tr><td>Omzet penjualan</td><td>{rupiah(managementRevenue)}</td></tr><tr><td>Modal barang terjual</td><td>{rupiah(managementCost)}</td></tr><tr><td>Estimasi laba kotor</td><td>{rupiah(managementRevenue-managementCost)}</td></tr></tbody></table></div>
+              <div className="panel-heading section-subheading"><div><h2>Persediaan Perlu Perhatian</h2><p>Barang dengan stok sama dengan atau di bawah batas minimum.</p></div></div>
+              <div className="table-wrap"><table className="data-table"><thead><tr><th>Barang</th><th>Stok</th><th>Minimum</th><th>Status</th></tr></thead><tbody>{managementLowStock.map(item=><tr key={item.id}><td>{item.item_name}</td><td>{item.stock} {item.unit}</td><td>{item.minimum_stock} {item.unit}</td><td><span className="letter-status">Perlu restok</span></td></tr>)}{managementLowStock.length===0&&<tr><td colSpan={4} className="table-empty">Tidak ada barang yang berada di bawah batas minimum.</td></tr>}</tbody></table></div>
+            </section></div>
           ) : active === "Administrasi Usaha" ? (
             <div className="members-module inventory-module"><section className="panel">
               <div className="panel-heading"><div><h2>Administrasi Usaha</h2><p>Kelola unit usaha koperasi, penanggung jawab, informasi operasional, dan status usaha.</p></div><button className="primary-button" onClick={()=>{setBusinessForm(emptyBusiness);setEditingBusiness(null);setBusinessFormOpen(true);setBusinessMessage("");}}><Plus size={16}/> Tambah Unit Usaha</button></div>
