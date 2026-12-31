@@ -1,0 +1,36 @@
+import type {} from "vite/client";
+
+const request = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+  const response = await fetch(`/api/${path}`, {
+    ...init,
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", ...(init.headers || {}) }
+  });
+  const body = await response.json().catch(() => ({})) as { error?: string } & T;
+  if (!response.ok) throw new Error(body.error || `Permintaan gagal (${response.status}).`);
+  return body;
+};
+
+if (typeof window !== "undefined" && !window.koprima) {
+  Object.defineProperty(window, "koprima", {
+    configurable: false,
+    value: {
+      getAppInfo: async () => ({
+        name: "KOPRIMA", version: "0.1.0", platform: "Web / Cloudflare",
+        databasePath: "Cloudflare D1 (online)", documentsPath: "Cloudflare R2 (belum dikonfigurasi)",
+        backupsPath: "Cloudflare D1", onlineRequired: true
+      }),
+      getAuthStatus: () => request<{ configured: boolean; authenticated: boolean }>("auth/status"),
+      setupAdmin: (username: string, password: string) => request<{ success: boolean }>("auth/setup", { method: "POST", body: JSON.stringify({ username, password }) }),
+      login: (username: string, password: string) => request<{ success: boolean }>("auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
+      exportBackup: async () => ({ canceled: true }),
+      importBackup: async () => ({ canceled: true }),
+      logActivity: (action: string, description: string) => request<boolean>("activity", { method: "POST", body: JSON.stringify({ action, description }) }),
+      listLetters: () => request<LetterRecord[]>("letters"),
+      saveLetter: (payload: Partial<LetterRecord>) => request<LetterRecord>("letters", { method: "POST", body: JSON.stringify(payload) }),
+      deleteLetter: (id: number) => request<{ success: boolean }>(`letters?id=${id}`, { method: "DELETE" }),
+      getLetterSettings: () => request<LetterSettings>("letter-settings"),
+      saveLetterSettings: (payload: LetterSettings) => request<LetterSettings>("letter-settings", { method: "POST", body: JSON.stringify(payload) })
+    } as typeof window.koprima
+  });
+}
