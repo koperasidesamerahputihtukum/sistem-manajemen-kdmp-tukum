@@ -46,3 +46,22 @@
   .print-logo{max-width:76px;max-height:76px}
   .logo-preview{display:none}
 }
+
+
+/* Input penandatangan jamak */
+.signer-editor{border:1px solid #e5ebe5;border-radius:8px;padding:13px;background:#fbfcfb}
+.signer-editor-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.signer-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;align-items:end;gap:10px;padding:11px 0;border-top:1px solid #edf1ed}
+.signer-row label{display:flex;flex-direction:column;gap:7px;font-size:10px;font-weight:700;color:#536358}
+.signer-row input:not([type=checkbox]){width:100%;border:1px solid #dfe7e0;border-radius:7px;padding:10px 11px;background:#fff;color:#26392d;font:11px 'DM Sans'}
+.signer-row .knowing-check{display:flex;flex-direction:row;align-items:center;gap:6px;white-space:nowrap;padding:10px 0}
+.signer-row .knowing-check input{accent-color:#1d5737}
+.signer-editor>small{display:block;margin-top:9px;color:#829087;font-size:9px;line-height:1.6}
+.table-icon-button{display:grid;place-items:center;border:1px solid #e5ebe5;background:#fff;color:#9a5148;border-radius:6px;padding:8px;margin-bottom:1px}
+.signature-primary{display:flex;justify-content:space-around;gap:24px;flex-wrap:wrap}
+.signature-person{flex:1 1 150px;text-align:center;min-width:140px}
+.signature-person p{margin:0}
+.signature-knowing{margin-top:28px;text-align:center}
+.signature-knowing>p{margin:0 0 8px}
+@media(max-width:760px){.signer-row{grid-template-columns:1fr 1fr}.signer-row .knowing-check{grid-column:1}.signer-editor-heading{align-items:flex-start;flex-direction:column}}
+@media print{.signature-primary{display:flex;justify-content:space-around;gap:24px}.signature-knowing{margin-top:28px}}
