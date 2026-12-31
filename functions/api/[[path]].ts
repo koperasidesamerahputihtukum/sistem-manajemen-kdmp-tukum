@@ -89,8 +89,8 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
       if (request.method === "POST") {
         const b = await request.json() as Record<string,unknown>;
         const rawItems = Array.isArray(b.items) ? b.items : [];
-        const items = rawItems.map((raw:any) => ({item_name:String(raw.item_name || "").trim().slice(0,120),quantity:Number(raw.quantity),unit:String(raw.unit || "pcs").trim().slice(0,20),unit_price:Number(raw.unit_price)}));
-        if (!items.length || items.some(x=>!x.item_name || !Number.isFinite(x.quantity) || x.quantity<=0 || !Number.isFinite(x.unit_price) || x.unit_price<0)) return json({error:"Minimal satu barang harus diisi dengan jumlah dan harga yang valid."},400);
+        const items = rawItems.map((raw:any) => ({item_name:String(raw.item_name || "").trim().slice(0,120),quantity:Number(raw.quantity),unit:String(raw.unit || "pcs").trim().slice(0,20),purchase_price:Number(raw.purchase_price ?? 0),unit_price:Number(raw.unit_price)}));
+        if (!items.length || items.some(x=>!x.item_name || !Number.isFinite(x.quantity) || x.quantity<=0 || !Number.isFinite(x.unit_price) || x.unit_price<0 || !Number.isFinite(x.purchase_price) || x.purchase_price<0)) return json({error:"Minimal satu barang harus diisi dengan jumlah dan harga yang valid."},400);
         const saleDate=String(b.sale_date || ""), customer=String(b.customer || "").trim().slice(0,120), payment=String(b.payment_method || "Tunai");
         if (!/^\d{4}-\d{2}-\d{2}$/.test(saleDate)) return json({error:"Tanggal penjualan tidak valid."},400);
         const notes=String(b.notes || "").slice(0,1000), total=items.reduce((sum,x)=>sum+x.quantity*x.unit_price,0);
