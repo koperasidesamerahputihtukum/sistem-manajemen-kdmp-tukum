@@ -184,3 +184,9 @@
 .sale-item-row{grid-template-columns:minmax(130px,1.25fr) minmax(70px,.5fr) minmax(90px,.65fr) minmax(115px,.8fr) minmax(115px,.8fr) minmax(120px,auto) auto}
 @media(max-width:1050px){.sale-item-row{grid-template-columns:repeat(2,minmax(0,1fr))}.report-toolbar{align-items:flex-start;flex-direction:column}}
 @media(max-width:760px){.report-toolbar,.report-toolbar>div{width:100%}.report-toolbar>div{display:grid;grid-template-columns:1fr 1fr}.report-toolbar .primary-button{width:100%;justify-content:center}.sale-item-row{grid-template-columns:1fr 1fr}}
+
+/* Modul manajemen persediaan */
+.inventory-module .inventory-subtext{font-size:9px;color:#89958c;margin-top:4px}
+.inventory-module .inventory-low{display:inline-flex;align-items:center;padding:5px 9px;border-radius:20px;background:#fff0e8;color:#a44e2e;font-size:10px;font-weight:700}
+.inventory-module .letter-status{display:inline-flex;align-items:center;padding:5px 9px;border-radius:20px;background:#e8f2e9;color:#285c3d;font-size:10px;font-weight:700}
+@media(max-width:1050px){.inventory-module .data-table{min-width:950px}}
