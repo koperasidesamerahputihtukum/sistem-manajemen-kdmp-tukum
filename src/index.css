@@ -104,3 +104,19 @@
  .print-signature .signature-knowing{width:70%;margin:24px 0 0 auto}
  .print-signature .signature-third{width:50%;max-width:320px;margin:0 auto}
 }
+
+
+/* Koreksi posisi: hanya satu penandatangan di kanan; dua/tiga memakai lebar normal */
+@media screen, print {
+ .print-signature{width:100%;margin:28px 0 0;text-align:right}
+ .print-signature .signature-date{text-align:right}
+ .print-signature .signature-primary.signature-multiple{width:100%;margin-left:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .print-signature .signature-primary.signature-single{width:42%;margin-left:auto;grid-template-columns:1fr}
+ .print-signature .signature-knowing{width:100%;margin:24px 0 0;align-items:center}
+ .print-signature .signature-third{width:50%;max-width:320px;margin:0 auto}
+}
+@media(max-width:760px){
+ .print-signature .signature-primary.signature-multiple{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .print-signature .signature-primary.signature-single{width:65%;margin-left:auto}
+ .print-signature .signature-knowing{width:100%}
+}
