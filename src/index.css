@@ -162,3 +162,15 @@
 
 /* Modul keanggotaan */
 .members-module .table-actions{display:flex;gap:5px}.members-module .table-actions button{display:grid;place-items:center;border:1px solid #e5ebe5;background:#fff;color:#536b59;border-radius:6px;padding:7px;cursor:pointer}.members-module .table-actions button:hover{background:#edf4ee;color:#174b30}.members-module .letter-status{display:inline-flex;align-items:center;padding:5px 9px;border-radius:20px;background:#e8f2e9;color:#285c3d;font-size:10px;font-weight:700}
+
+
+/* Modul pencatatan penjualan */
+.sales-summary{grid-template-columns:repeat(3,minmax(0,1fr));margin:16px 0}
+.sale-item-row{grid-template-columns:minmax(150px,1.4fr) minmax(75px,.55fr) minmax(90px,.7fr) minmax(125px,.9fr) minmax(120px,auto) auto}
+.sale-line-total{display:flex;flex-direction:column;gap:7px;align-self:center;white-space:nowrap}
+.sale-line-total small{font-size:9px;color:#829087}
+.sale-line-total strong{font-size:11px;color:#285c3d}
+.sale-total-bar{display:flex;align-items:center;justify-content:space-between;margin-top:18px;padding:15px 17px;background:#f2f7f2;border:1px solid #e0ebe1;border-radius:8px;color:#45604b;font-size:11px;font-weight:700}
+.sale-total-bar strong{font:800 18px 'Plus Jakarta Sans';color:#1e5838}
+@media(max-width:1050px){.sale-item-row{grid-template-columns:repeat(2,minmax(0,1fr))}.sale-line-total{align-self:end;padding:8px 0}.sales-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.sales-summary{grid-template-columns:1fr 1fr}.sale-item-row{grid-template-columns:1fr 1fr}.sale-total-bar{align-items:flex-start;flex-direction:column;gap:7px}}
