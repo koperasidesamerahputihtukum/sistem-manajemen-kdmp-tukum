@@ -147,12 +147,14 @@
 }
 
 
-/* Satu penandatangan: tanggal, jabatan, dan nama rata kanan pada satu garis tepi */
+/* Satu penandatangan: tanggal, jabatan, dan nama sejajar dari tepi kiri dalam blok kanan */
 @media screen, print {
- .print-signature .signature-primary.signature-single{width:42%;margin-left:auto;display:flex;justify-content:flex-end}
- .print-signature .signature-primary.signature-single .signature-person{width:100%;text-align:right}
- .print-signature .signature-primary.signature-single .signature-person p{text-align:right}
+ .print-signature .signature-date{text-align:left;width:42%;margin-left:auto}
+ .print-signature .signature-primary.signature-single{width:42%;margin-left:auto;display:flex;justify-content:flex-start}
+ .print-signature .signature-primary.signature-single .signature-person{width:100%;text-align:left}
+ .print-signature .signature-primary.signature-single .signature-person p{text-align:left}
 }
 @media(max-width:760px){
+ .print-signature .signature-date{text-align:left;width:65%;margin-left:auto}
  .print-signature .signature-primary.signature-single{width:65%;margin-left:auto}
 }
