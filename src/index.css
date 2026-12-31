@@ -158,3 +158,7 @@
  .print-signature .signature-date{text-align:left;width:65%;margin-left:auto}
  .print-signature .signature-primary.signature-single{width:65%;margin-left:auto}
 }
+
+
+/* Modul keanggotaan */
+.members-module .table-actions{display:flex;gap:5px}.members-module .table-actions button{display:grid;place-items:center;border:1px solid #e5ebe5;background:#fff;color:#536b59;border-radius:6px;padding:7px;cursor:pointer}.members-module .table-actions button:hover{background:#edf4ee;color:#174b30}.members-module .letter-status{display:inline-flex;align-items:center;padding:5px 9px;border-radius:20px;background:#e8f2e9;color:#285c3d;font-size:10px;font-weight:700}
