@@ -110,6 +110,20 @@ function App() {
     setBackupMessage(result.canceled ? "Impor dibatalkan." : "Database berhasil dipulihkan. Silakan mulai ulang aplikasi.");
   }
 
+  const closingText = "Demikian surat ini kami sampaikan, atas perhatiannya kami sampaikan terima kasih.";
+  const eventDay = letterForm.event_day || (letterForm.event_date ? new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(new Date(letterForm.event_date + "T00:00:00")) : "");
+  const eventDetails = [
+    eventDay,
+    letterForm.event_date ? "Tanggal: " + new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date(letterForm.event_date + "T00:00:00")) : "",
+    letterForm.event_time ? "Waktu: " + letterForm.event_time : "",
+    letterForm.event_place ? "Tempat: " + letterForm.event_place : ""
+  ].filter(Boolean);
+  const previewLetterBody = [
+    letterForm.body.trim(),
+    eventDetails.length ? "Kegiatan tersebut akan dilaksanakan pada:\n" + eventDetails.join("\n") : "",
+    closingText
+  ].filter(Boolean).join("\n\n");
+
   const sections = [...new Set(navigation.map((item) => item.section))];
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
@@ -248,8 +262,8 @@ function App() {
                       <label>Tanggal<input type="date" value={letterForm.event_date} onChange={e=>setLetterForm({...letterForm,event_date:e.target.value})}/></label>
                       <label>Waktu<input value={letterForm.event_time} onChange={e=>setLetterForm({...letterForm,event_time:e.target.value})} placeholder="08.00 WIB"/></label>
                       <label>Tempat<input value={letterForm.event_place} onChange={e=>setLetterForm({...letterForm,event_place:e.target.value})} placeholder="Lokasi kegiatan"/></label>
-                      <label className="field-wide">Isi Surat<textarea rows={10} value={letterForm.body} onChange={e=>setLetterForm({...letterForm,body:e.target.value})} placeholder="Tuliskan isi surat. Pisahkan paragraf dengan baris kosong."/></label>
-                      <label>Nama Penandatangan<input value={letterForm.signatory} onChange={e=>setLetterForm({...letterForm,signatory:e.target.value})} placeholder="Nama lengkap"/></label>
+                      <label className="field-wide">Isi / Uraian Surat<textarea rows={8} value={letterForm.body} onChange={e=>setLetterForm({...letterForm,body:e.target.value})} placeholder="Tuliskan maksud dan tujuan surat. Hari, tanggal, waktu, tempat, dan penutup akan ditambahkan otomatis pada hasil surat."/></label>
+                      <label>Nama Penandatangan<input value={letterForm.signatory} onChange={e=>setLetterForm({...letterForm,signatory:e.target.value})} placeholder="Nama lengkap orang yang menandatangani"/></label>
                       <label>Status<select value={letterForm.status} onChange={e=>setLetterForm({...letterForm,status:e.target.value})}><option>Draft</option><option>Final</option><option>Terkirim</option></select></label>
                     </div>
                     <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Surat</button><button type="button" className="secondary-button" onClick={()=>window.print()}><FileText size={16}/> Cetak / Simpan PDF</button><button type="button" className="secondary-button" onClick={()=>{setLetterForm(emptyLetter);setEditingLetter(null);setLetterFormOpen(false);}}>Batal</button></div>
@@ -264,8 +278,8 @@ function App() {
                       </header>
                       <div className="print-letter-meta"><p>Nomor: {generatedNumber || "Akan dibuat setelah disimpan"}</p><p>Lampiran: {letterForm.attachment || "-"}</p><p>Perihal: {letterForm.subject || "-"}</p></div>
                       <p>Kepada Yth.</p><p>{letterForm.recipient || "[Tujuan surat]"}</p><p>di Tempat</p>
-                      <p>Dengan hormat,</p><div className="print-letter-body">{letterForm.body || "[Isi surat]"}</div>
-                      <div className="print-signature"><p>Tukum, {letterForm.event_date ? new Date(letterForm.event_date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}) : "[Tanggal]"}</p><p>{letterForm.signatory || letterSettings.signatory || "[Jabatan Penandatangan]"}</p><br/><br/><p><strong>{letterForm.signatory || letterSettings.signatory || "[Nama Penandatangan]"}</strong></p></div>
+                      <p>Dengan hormat,</p><div className="print-letter-body">{previewLetterBody || "[Isi surat]"}</div>
+                      <div className="print-signature"><p>Tukum, {new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric"}).format(new Date())}</p><p>{letterSettings.signatory || "Ketua"}</p><br/><br/><p><strong>{letterForm.signatory || "[Nama Penandatangan]"}</strong></p></div>
                     </article>
                   </form>
                 ) : (
@@ -290,7 +304,7 @@ function App() {
                   <label>Email<input value={letterSettings.email} onChange={e=>setLetterSettings({...letterSettings,email:e.target.value})}/></label>
                   <label className="field-wide">Baris tambahan kop surat<input value={letterSettings.village_line} onChange={e=>setLetterSettings({...letterSettings,village_line:e.target.value})} placeholder="NIB, nomor badan hukum, atau keterangan lain"/></label>
                   <label className="field-wide">Logo Koperasi<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>250000){setSettingsMessage("Ukuran logo maksimal 250 KB.");return;}const reader=new FileReader();reader.onload=()=>setLetterSettings({...letterSettings,logo_data_url:String(reader.result||"")});reader.readAsDataURL(file);}}/></label>
-                  <label>Nama / Jabatan Penandatangan<input value={letterSettings.signatory} onChange={e=>setLetterSettings({...letterSettings,signatory:e.target.value})}/></label>
+                  <label>Jabatan Penandatangan Default<input value={letterSettings.signatory} onChange={e=>setLetterSettings({...letterSettings,signatory:e.target.value})}/></label>
                 </div>
                 {letterSettings.logo_data_url && <div className="logo-preview"><img src={letterSettings.logo_data_url} alt="Pratinjau logo"/><button type="button" className="secondary-button" onClick={()=>setLetterSettings({...letterSettings,logo_data_url:""})}>Hapus logo</button></div>}
                 {settingsMessage && <div className="inline-message">{settingsMessage}</div>}
