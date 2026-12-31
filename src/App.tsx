@@ -36,6 +36,14 @@ function App() {
   const [backupMessage, setBackupMessage] = useState("");
   const [letters, setLetters] = useState<LetterRecord[]>([]);
   const [members, setMembers] = useState<MemberRecord[]>([]);
+  const [sales, setSales] = useState<SaleRecord[]>([]);
+  const [saleSearch, setSaleSearch] = useState("");
+  const [saleFormOpen, setSaleFormOpen] = useState(false);
+  const [editingSale, setEditingSale] = useState<number | null>(null);
+  const [saleMessage, setSaleMessage] = useState("");
+  const emptySale = { sale_date:new Date().toISOString().slice(0,10), customer:"", payment_method:"Tunai", notes:"" };
+  const [saleForm, setSaleForm] = useState(emptySale);
+  const [saleItems, setSaleItems] = useState<SaleItem[]>([{item_name:"",quantity:1,unit:"pcs",unit_price:0}]);
   const [memberSearch, setMemberSearch] = useState("");
   const [memberFormOpen, setMemberFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<number | null>(null);
@@ -102,6 +110,28 @@ function App() {
     try { await window.koprima.deleteMember(id); setMembers(await window.koprima.listMembers()); setMemberMessage("Data anggota berhasil dihapus."); }
     catch(error) { setMemberMessage(error instanceof Error?error.message:"Data anggota gagal dihapus."); }
   }
+  async function saveSale(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await window.koprima.saveSale({...saleForm,items:saleItems,...(editingSale?{id:editingSale}:{})});
+      setSales(await window.koprima.listSales());
+      setSaleMessage(editingSale?"Transaksi berhasil diperbarui.":"Penjualan berhasil dicatat.");
+      setSaleFormOpen(false); setEditingSale(null); setSaleForm(emptySale); setSaleItems([{item_name:"",quantity:1,unit:"pcs",unit_price:0}]);
+    } catch(error) { setSaleMessage(error instanceof Error?error.message:"Transaksi gagal disimpan."); }
+  }
+  function editSale(sale:SaleRecord) {
+    setSaleForm({sale_date:sale.sale_date,customer:sale.customer,payment_method:sale.payment_method,notes:sale.notes});
+    setSaleItems(sale.items.length?sale.items:[{item_name:"",quantity:1,unit:"pcs",unit_price:0}]);
+    setEditingSale(sale.id); setSaleFormOpen(true); setSaleMessage("");
+  }
+  async function removeSale(id:number) {
+    if(!window.confirm("Hapus transaksi penjualan ini?")) return;
+    try { await window.koprima.deleteSale(id); setSales(await window.koprima.listSales()); setSaleMessage("Transaksi berhasil dihapus."); }
+    catch(error) { setSaleMessage(error instanceof Error?error.message:"Transaksi gagal dihapus."); }
+  }
+  const rupiah=(value:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(value||0);
+  const saleTotal=saleItems.reduce((sum,item)=>sum+(Number(item.quantity)||0)*(Number(item.unit_price)||0),0);
+
   async function downloadMemberCard(member:MemberRecord) {
     const canvas = document.createElement("canvas");
     canvas.width = 1011;
@@ -405,6 +435,50 @@ function App() {
                     <div className="table-wrap"><table className="data-table"><thead><tr><th>Nomor Surat</th><th>Perihal</th><th>Jenis</th><th>Tujuan / Pengirim</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
                       {letters.filter(l=>`${l.letter_number} ${l.subject} ${l.recipient}`.toLowerCase().includes(letterSearch.toLowerCase())).map(letter=><tr key={letter.id}><td><strong>{letter.letter_number}</strong></td><td>{letter.subject}</td><td>{letter.letter_type}</td><td>{letter.recipient || "—"}</td><td><span className="letter-status">{letter.status}</span></td><td><div className="table-actions"><button title="Ubah" onClick={()=>editLetter(letter)}><Pencil size={15}/></button><button title="Hapus" onClick={()=>removeLetter(letter.id)}><Trash2 size={15}/></button></div></td></tr>)}
                       {letters.length===0 && <tr><td colSpan={6} className="table-empty">Belum ada surat. Klik “Buat Surat” untuk menambahkan arsip pertama.</td></tr>}
+                    </tbody></table></div>
+                  </>
+                )}
+              </section>
+            </div>
+          ) : active === "Pencatatan Penjualan" ? (
+            <div className="letters-module">
+              <section className="panel">
+                <div className="panel-heading"><div><h2>Pencatatan Penjualan</h2><p>Catat transaksi dan pantau riwayat penjualan koperasi. Bukan aplikasi kasir.</p></div><button className="primary-button" onClick={()=>{setSaleForm(emptySale);setSaleItems([{item_name:"",quantity:1,unit:"pcs",unit_price:0}]);setEditingSale(null);setSaleFormOpen(true);setSaleMessage("");}}><Plus size={16}/> Catat Penjualan</button></div>
+                {saleMessage && <div className="inline-message">{saleMessage}</div>}
+                <div className="stats-grid sales-summary">
+                  <div className="stat-card"><div className="stat-icon"><ChartNoAxesCombined size={19}/></div><div className="stat-label">Total Nilai Penjualan</div><div className="stat-value">{rupiah(sales.reduce((sum,s)=>sum+s.total_amount,0))}</div><div className="stat-note">Seluruh transaksi tersimpan</div></div>
+                  <div className="stat-card"><div className="stat-icon"><FileText size={19}/></div><div className="stat-label">Jumlah Transaksi</div><div className="stat-value">{sales.length}</div><div className="stat-note">Catatan penjualan</div></div>
+                  <div className="stat-card"><div className="stat-icon"><CalendarDays size={19}/></div><div className="stat-label">Penjualan Bulan Ini</div><div className="stat-value">{rupiah(sales.filter(s=>s.sale_date.slice(0,7)===new Date().toISOString().slice(0,7)).reduce((sum,s)=>sum+s.total_amount,0))}</div><div className="stat-note">Berdasarkan tanggal transaksi</div></div>
+                </div>
+                {saleFormOpen ? (
+                  <form className="letter-form" onSubmit={saveSale}>
+                    <div className="letter-form-heading"><div><h2>{editingSale?"Ubah Catatan Penjualan":"Catat Transaksi Penjualan"}</h2><p>Masukkan barang yang terjual beserta jumlah dan harga satuannya.</p></div><button type="button" className="secondary-button" onClick={()=>setSaleFormOpen(false)}><ArrowLeft size={15}/> Kembali</button></div>
+                    <div className="letter-fields">
+                      <label>Tanggal Penjualan<input type="date" required value={saleForm.sale_date} onChange={e=>setSaleForm({...saleForm,sale_date:e.target.value})}/></label>
+                      <label>Nama Pembeli / Pelanggan<input value={saleForm.customer} onChange={e=>setSaleForm({...saleForm,customer:e.target.value})} placeholder="Opsional"/></label>
+                      <label>Metode Pembayaran<select value={saleForm.payment_method} onChange={e=>setSaleForm({...saleForm,payment_method:e.target.value})}><option>Tunai</option><option>Transfer</option><option>QRIS</option><option>Kredit / Tempo</option><option>Lainnya</option></select></label>
+                      <div className="field-wide">
+                        <div className="signer-editor-heading"><strong>Rincian Barang Terjual</strong><button type="button" className="secondary-button" onClick={()=>setSaleItems([...saleItems,{item_name:"",quantity:1,unit:"pcs",unit_price:0}])}><Plus size={15}/> Tambah Barang</button></div>
+                        {saleItems.map((item,index)=><div className="signer-row sale-item-row" key={index}>
+                          <label>Nama Barang<input required value={item.item_name} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,item_name:e.target.value}:x))} placeholder="Nama barang"/></label>
+                          <label>Jumlah<input required type="number" min="0.01" step="any" value={item.quantity} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,quantity:Number(e.target.value)}:x))}/></label>
+                          <label>Satuan<input value={item.unit} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,unit:e.target.value}:x))} placeholder="pcs / kg / liter"/></label>
+                          <label>Harga Satuan (Rp)<input required type="number" min="0" step="1" value={item.unit_price} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,unit_price:Number(e.target.value)}:x))}/></label>
+                          <div className="sale-line-total"><small>Subtotal</small><strong>{rupiah(item.quantity*item.unit_price)}</strong></div>
+                          {saleItems.length>1 && <button type="button" className="table-icon-button" title="Hapus barang" onClick={()=>setSaleItems(saleItems.filter((_,i)=>i!==index))}><Trash2 size={16}/></button>}
+                        </div>)}
+                      </div>
+                      <label className="field-wide">Catatan<textarea rows={2} value={saleForm.notes} onChange={e=>setSaleForm({...saleForm,notes:e.target.value})} placeholder="Catatan tambahan (opsional)"/></label>
+                    </div>
+                    <div className="sale-total-bar"><span>Total Penjualan</span><strong>{rupiah(saleTotal)}</strong></div>
+                    <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Transaksi</button><button type="button" className="secondary-button" onClick={()=>{setSaleFormOpen(false);setEditingSale(null);}}>Batal</button></div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="letter-toolbar"><div className="search-box"><Search size={16}/><input value={saleSearch} onChange={e=>setSaleSearch(e.target.value)} placeholder="Cari nomor transaksi atau pelanggan..."/></div><span>{sales.length} transaksi tersimpan</span></div>
+                    <div className="table-wrap"><table className="data-table"><thead><tr><th>Nomor Transaksi</th><th>Tanggal</th><th>Pelanggan</th><th>Rincian</th><th>Pembayaran</th><th>Total</th><th>Aksi</th></tr></thead><tbody>
+                      {sales.filter(s=>`${s.invoice_number} ${s.customer} ${s.items.map(i=>i.item_name).join(" ")}`.toLowerCase().includes(saleSearch.toLowerCase())).map(sale=><tr key={sale.id}><td><strong>{sale.invoice_number}</strong></td><td>{new Intl.DateTimeFormat("id-ID",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(sale.sale_date+"T00:00:00"))}</td><td>{sale.customer||"Umum"}</td><td>{sale.items.length} barang</td><td>{sale.payment_method}</td><td><strong>{rupiah(sale.total_amount)}</strong></td><td><div className="table-actions"><button title="Ubah transaksi" onClick={()=>editSale(sale)}><Pencil size={15}/></button><button title="Hapus transaksi" onClick={()=>removeSale(sale.id)}><Trash2 size={15}/></button></div></td></tr>)}
+                      {sales.length===0 && <tr><td colSpan={7} className="table-empty">Belum ada transaksi penjualan. Klik “Catat Penjualan” untuk memulai.</td></tr>}
                     </tbody></table></div>
                   </>
                 )}
