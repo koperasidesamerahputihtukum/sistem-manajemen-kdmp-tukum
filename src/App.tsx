@@ -89,6 +89,9 @@ function App() {
     if (authenticated && active === "Persuratan") {
       window.koprima.listLetters().then(setLetters).catch(() => setLetterMessage("Gagal memuat arsip surat."));
     }
+    if (authenticated && active === "Pencatatan Penjualan") {
+      window.koprima.listSales().then(setSales).catch(() => setSaleMessage("Gagal memuat data penjualan."));
+    }
   }, [authenticated, active]);
 
 
