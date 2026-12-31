@@ -145,3 +145,14 @@
  .print-event-details{margin:12px 0 18px}
  .print-event-details>p:not(:first-child){display:grid;grid-template-columns:86px 12px minmax(0,1fr);margin:2px 0}
 }
+
+
+/* Satu penandatangan: tanggal, jabatan, dan nama rata kanan pada satu garis tepi */
+@media screen, print {
+ .print-signature .signature-primary.signature-single{width:42%;margin-left:auto;display:flex;justify-content:flex-end}
+ .print-signature .signature-primary.signature-single .signature-person{width:100%;text-align:right}
+ .print-signature .signature-primary.signature-single .signature-person p{text-align:right}
+}
+@media(max-width:760px){
+ .print-signature .signature-primary.signature-single{width:65%;margin-left:auto}
+}
