@@ -39,6 +39,7 @@ function App() {
   const [letterFormOpen, setLetterFormOpen] = useState(false);
   const [editingLetter, setEditingLetter] = useState<number | null>(null);
   const [letterMessage, setLetterMessage] = useState("");
+  const [paperSize, setPaperSize] = useState<"A4" | "F4">("A4");
   const emptyLetter = { letter_type:"Keluar", subject:"", nature:"Biasa", attachment:"", recipient:"", event_day:"", event_date:"", event_time:"", event_place:"", body:"", signatory:"", status:"Draft" };
   const [letterForm, setLetterForm] = useState(emptyLetter);
 
@@ -230,6 +231,7 @@ function App() {
                   <form className="letter-form" onSubmit={saveLetter}>
                     <div className="letter-form-heading"><div><h2>{editingLetter ? "Ubah Surat" : "Buat Surat Baru"}</h2><p>Nomor surat dibuat otomatis saat disimpan.</p></div><button type="button" className="secondary-button" onClick={() => setLetterFormOpen(false)}><ArrowLeft size={15}/> Kembali ke arsip</button></div>
                     <div className="letter-fields">
+                      <label>Ukuran Kertas<select value={paperSize} onChange={e=>setPaperSize(e.target.value as "A4" | "F4")}><option value="A4">A4 (21 × 29,7 cm)</option><option value="F4">F4 / Folio (21,5 × 33 cm)</option></select></label>
                       <label>Jenis Surat<select value={letterForm.letter_type} onChange={e=>setLetterForm({...letterForm,letter_type:e.target.value})}><option>Keluar</option><option>Masuk</option></select></label>
                       <label>Sifat Surat<select value={letterForm.nature} onChange={e=>setLetterForm({...letterForm,nature:e.target.value})}><option>Biasa</option><option>Penting</option><option>Segera</option><option>Rahasia</option></select></label>
                       <label className="field-wide">Perihal Surat<input required value={letterForm.subject} onChange={e=>setLetterForm({...letterForm,subject:e.target.value})} placeholder="Masukkan perihal surat"/></label>
@@ -243,7 +245,15 @@ function App() {
                       <label>Nama Penandatangan<input value={letterForm.signatory} onChange={e=>setLetterForm({...letterForm,signatory:e.target.value})} placeholder="Nama lengkap"/></label>
                       <label>Status<select value={letterForm.status} onChange={e=>setLetterForm({...letterForm,status:e.target.value})}><option>Draft</option><option>Final</option><option>Terkirim</option></select></label>
                     </div>
-                    <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Surat</button><button type="button" className="secondary-button" onClick={()=>{setLetterForm(emptyLetter);setEditingLetter(null);setLetterFormOpen(false);}}>Batal</button></div>
+                    <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Surat</button><button type="button" className="secondary-button" onClick={()=>window.print()}><FileText size={16}/> Cetak / Simpan PDF</button><button type="button" className="secondary-button" onClick={()=>{setLetterForm(emptyLetter);setEditingLetter(null);setLetterFormOpen(false);}}>Batal</button></div>
+                    <style>{`@page { size: ${paperSize === "F4" ? "21.5cm 33cm" : "A4"} portrait; margin: 20mm; }`}</style>
+                    <article className="print-document">
+                      <header className="print-letterhead"><h1>KOPERASI DESA MERAH PUTIH TUKUM</h1><p>DESA TUKUM · KECAMATAN TEKUNG · KABUPATEN LUMAJANG</p><hr/></header>
+                      <div className="print-letter-meta"><p>Nomor: {editingLetter ? "Surat tersimpan" : "Nomor dibuat saat surat disimpan"}</p><p>Lampiran: {letterForm.attachment || "-"}</p><p>Perihal: {letterForm.subject || "-"}</p></div>
+                      <p>Kepada Yth.</p><p>{letterForm.recipient || "[Tujuan surat]"}</p><p>di Tempat</p>
+                      <p>Dengan hormat,</p><div className="print-letter-body">{letterForm.body || "[Isi surat]"}</div>
+                      <div className="print-signature"><p>Tukum, {letterForm.event_date || "[Tanggal]"}</p><p>{letterForm.signatory || "[Nama Penandatangan]"}</p><br/><br/><p><strong>{letterForm.signatory || "[Nama Penandatangan]"}</strong></p></div>
+                    </article>
                   </form>
                 ) : (
                   <>
