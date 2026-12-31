@@ -120,3 +120,15 @@
  .print-signature .signature-primary.signature-single{width:65%;margin-left:auto}
  .print-signature .signature-knowing{width:100%}
 }
+
+
+/* Metadata surat: label, titik dua, dan isi selalu sejajar */
+.print-letter-meta{width:100%;margin:18px 0 24px!important;text-align:left!important}
+.print-letter-meta p{display:grid;grid-template-columns:86px 12px minmax(0,1fr);align-items:start;column-gap:0;margin:2px 0!important}
+.print-letter-meta .meta-label{grid-column:1}
+.print-letter-meta .meta-colon{grid-column:2;text-align:center}
+.print-letter-meta .meta-value{grid-column:3;min-width:0}
+@media print{
+ .print-letter-meta{width:100%;margin:18px 0 24px!important;text-align:left!important}
+ .print-letter-meta p{display:grid;grid-template-columns:86px 12px minmax(0,1fr);column-gap:0;margin:2px 0!important}
+}
