@@ -46,6 +46,7 @@ function App() {
   const [generatedNumber, setGeneratedNumber] = useState("");
   const emptyLetter = { letter_type:"Keluar", subject:"", nature:"Biasa", attachment:"", recipient:"", event_day:"", event_date:"", event_time:"", event_place:"", body:"", signatory:"", status:"Draft" };
   const [letterForm, setLetterForm] = useState(emptyLetter);
+  const [signers, setSigners] = useState<Array<{name:string; title:string; knowing:boolean}>>([{name:"", title:"Ketua", knowing:false}]);
 
   useEffect(() => {
     let active = true;
@@ -75,7 +76,8 @@ function App() {
   async function saveLetter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      const saved = await window.koprima.saveLetter({ ...letterForm, ...(editingLetter ? { id: editingLetter } : {}) });
+      const eventDay = letterForm.event_date ? new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(new Date(letterForm.event_date + "T00:00:00")) : "";
+      const saved = await window.koprima.saveLetter({ ...letterForm, event_day:eventDay, signatory:JSON.stringify(signers), ...(editingLetter ? { id: editingLetter } : {}) });
       setLetters(await window.koprima.listLetters());
       setGeneratedNumber(saved.letter_number);
       setEditingLetter(saved.id);
@@ -87,6 +89,7 @@ function App() {
 
   function editLetter(letter: LetterRecord) {
     setLetterForm({ letter_type:letter.letter_type, subject:letter.subject, nature:letter.nature, attachment:letter.attachment, recipient:letter.recipient, event_day:letter.event_day, event_date:letter.event_date, event_time:letter.event_time, event_place:letter.event_place, body:letter.body, signatory:letter.signatory, status:letter.status });
+    try { const parsed = JSON.parse(letter.signatory); if (Array.isArray(parsed)) setSigners(parsed); else setSigners([{name:letter.signatory || "",title:letterSettings.signatory || "Ketua",knowing:false}]); } catch { setSigners([{name:letter.signatory || "",title:letterSettings.signatory || "Ketua",knowing:false}]); }
     setEditingLetter(letter.id);
     setLetterFormOpen(true);
     setGeneratedNumber(letter.letter_number);
@@ -111,11 +114,10 @@ function App() {
   }
 
   const closingText = "Demikian surat ini kami sampaikan, atas perhatiannya kami sampaikan terima kasih.";
-  const eventDayValue = letterForm.event_day || (letterForm.event_date ? new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(new Date(letterForm.event_date + "T00:00:00")) : "");
+  const eventDayValue = letterForm.event_date ? new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(new Date(letterForm.event_date + "T00:00:00")) : "";
   const eventDay = eventDayValue ? "Hari: " + eventDayValue : "";
   const eventDetails = [
-    eventDay,
-    letterForm.event_date ? "Tanggal: " + new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date(letterForm.event_date + "T00:00:00")) : "",
+    letterForm.event_date ? "Hari/Tanggal: " + new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(letterForm.event_date + "T00:00:00")) : "",
     letterForm.event_time ? "Waktu: " + letterForm.event_time : "",
     letterForm.event_place ? "Tempat: " + letterForm.event_place : ""
   ].filter(Boolean);
@@ -246,7 +248,7 @@ function App() {
               <section className="panel">
                 <div className="panel-heading">
                   <div><h2>Administrasi Persuratan</h2><p>Kelola surat masuk, surat keluar, dan arsip surat KDMP Tukum.</p></div>
-                  <button className="primary-button" onClick={() => { setLetterForm(emptyLetter); setEditingLetter(null); setGeneratedNumber(""); setLetterFormOpen(true); setLetterMessage(""); }}><Plus size={16}/> Buat Surat</button>
+                  <button className="primary-button" onClick={() => { setLetterForm(emptyLetter); setSigners([{name:"",title:"Ketua",knowing:false}]); setEditingLetter(null); setGeneratedNumber(""); setLetterFormOpen(true); setLetterMessage(""); }}><Plus size={16}/> Buat Surat</button>
                 </div>
                 {letterMessage && <div className="inline-message">{letterMessage}</div>}
                 {letterFormOpen ? (
@@ -259,12 +261,20 @@ function App() {
                       <label className="field-wide">Perihal Surat<input required value={letterForm.subject} onChange={e=>setLetterForm({...letterForm,subject:e.target.value})} placeholder="Masukkan perihal surat"/></label>
                       <label>Nomor Lampiran<input value={letterForm.attachment} onChange={e=>setLetterForm({...letterForm,attachment:e.target.value})} placeholder="Contoh: 1 berkas"/></label>
                       <label>Tujuan / Pengirim<input value={letterForm.recipient} onChange={e=>setLetterForm({...letterForm,recipient:e.target.value})} placeholder="Nama instansi atau pihak terkait"/></label>
-                      <label>Hari Kegiatan<input value={letterForm.event_day} onChange={e=>setLetterForm({...letterForm,event_day:e.target.value})} placeholder="Contoh: Senin"/></label>
-                      <label>Tanggal<input type="date" value={letterForm.event_date} onChange={e=>setLetterForm({...letterForm,event_date:e.target.value})}/></label>
+                      <label>Hari, Tanggal<input type="date" value={letterForm.event_date} onChange={e=>setLetterForm({...letterForm,event_date:e.target.value})}/>{letterForm.event_date && <small>{new Intl.DateTimeFormat("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(letterForm.event_date+"T00:00:00"))}</small>}</label>
                       <label>Waktu<input value={letterForm.event_time} onChange={e=>setLetterForm({...letterForm,event_time:e.target.value})} placeholder="08.00 WIB"/></label>
                       <label>Tempat<input value={letterForm.event_place} onChange={e=>setLetterForm({...letterForm,event_place:e.target.value})} placeholder="Lokasi kegiatan"/></label>
                       <label className="field-wide">Isi / Uraian Surat<textarea rows={8} value={letterForm.body} onChange={e=>setLetterForm({...letterForm,body:e.target.value})} placeholder="Tuliskan maksud dan tujuan surat. Hari, tanggal, waktu, tempat, dan penutup akan ditambahkan otomatis pada hasil surat."/></label>
-                      <label>Nama Penandatangan<input value={letterForm.signatory} onChange={e=>setLetterForm({...letterForm,signatory:e.target.value})} placeholder="Nama lengkap orang yang menandatangani"/></label>
+                      <div className="field-wide signer-editor">
+                        <div className="signer-editor-heading"><strong>Penandatangan dan Jabatan</strong><button type="button" className="secondary-button" onClick={()=>setSigners([...signers,{name:"",title:"",knowing:signers.length>=2}])}><Plus size={15}/> Tambah Penandatangan</button></div>
+                        {signers.map((signer,index)=><div className="signer-row" key={index}>
+                          <label>Nama<input value={signer.name} onChange={e=>setSigners(signers.map((x,i)=>i===index?{...x,name:e.target.value}:x))} placeholder="Nama lengkap"/></label>
+                          <label>Jabatan<input value={signer.title} onChange={e=>setSigners(signers.map((x,i)=>i===index?{...x,title:e.target.value}:x))} placeholder="Contoh: Ketua"/></label>
+                          <label className="knowing-check"><input type="checkbox" checked={signer.knowing} onChange={e=>setSigners(signers.map((x,i)=>i===index?{...x,knowing:e.target.checked}:x))}/> Mengetahui</label>
+                          {signers.length>1 && <button type="button" className="table-icon-button" title="Hapus penandatangan" onClick={()=>setSigners(signers.filter((_,i)=>i!==index))}><Trash2 size={16}/></button>}
+                        </div>)}
+                        <small>Jika ada dua penandatangan, centang orang yang bertugas mengetahui. Jika ada tiga, penandatangan ketiga otomatis ditandai Mengetahui.</small>
+                      </div>
                       <label>Status<select value={letterForm.status} onChange={e=>setLetterForm({...letterForm,status:e.target.value})}><option>Draft</option><option>Final</option><option>Terkirim</option></select></label>
                     </div>
                     <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Surat</button><button type="button" className="secondary-button" onClick={()=>window.print()}><FileText size={16}/> Cetak / Simpan PDF</button><button type="button" className="secondary-button" onClick={()=>{setLetterForm(emptyLetter);setEditingLetter(null);setLetterFormOpen(false);}}>Batal</button></div>
@@ -280,7 +290,10 @@ function App() {
                       <div className="print-letter-meta"><p>Nomor: {generatedNumber || "Akan dibuat setelah disimpan"}</p><p>Lampiran: {letterForm.attachment || "-"}</p><p>Perihal: {letterForm.subject || "-"}</p></div>
                       <p>Kepada Yth.</p><p>{letterForm.recipient || "[Tujuan surat]"}</p><p>di Tempat</p>
                       <p>Dengan hormat,</p><div className="print-letter-body">{previewLetterBody || "[Isi surat]"}</div>
-                      <div className="print-signature"><p>Tukum, {new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric"}).format(new Date())}</p><p>{letterSettings.signatory || "Ketua"}</p><br/><br/><p><strong>{letterForm.signatory || "[Nama Penandatangan]"}</strong></p></div>
+                      <div className="print-signature"><p>Tukum, {new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric"}).format(new Date())}</p>
+                        <div className="signature-primary">{signers.filter(x=>!x.knowing).map((x,i)=><div className="signature-person" key={i}><p>{x.title || "[Jabatan]"}</p><br/><br/><p><strong>{x.name || "[Nama Penandatangan]"}</strong></p></div>)}</div>
+                        {signers.some(x=>x.knowing) && <div className="signature-knowing"><p>Mengetahui,</p><div className="signature-primary">{signers.filter(x=>x.knowing).map((x,i)=><div className="signature-person" key={i}><p>{x.title || "[Jabatan]"}</p><br/><br/><p><strong>{x.name || "[Nama Penandatangan]"}</strong></p></div>)}</div></div>}
+                      </div>
                     </article>
                   </form>
                 ) : (
@@ -305,7 +318,6 @@ function App() {
                   <label>Email<input value={letterSettings.email} onChange={e=>setLetterSettings({...letterSettings,email:e.target.value})}/></label>
                   <label className="field-wide">Baris tambahan kop surat<input value={letterSettings.village_line} onChange={e=>setLetterSettings({...letterSettings,village_line:e.target.value})} placeholder="NIB, nomor badan hukum, atau keterangan lain"/></label>
                   <label className="field-wide">Logo Koperasi<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>250000){setSettingsMessage("Ukuran logo maksimal 250 KB.");return;}const reader=new FileReader();reader.onload=()=>setLetterSettings({...letterSettings,logo_data_url:String(reader.result||"")});reader.readAsDataURL(file);}}/></label>
-                  <label>Jabatan Penandatangan Default<input value={letterSettings.signatory} onChange={e=>setLetterSettings({...letterSettings,signatory:e.target.value})}/></label>
                 </div>
                 {letterSettings.logo_data_url && <div className="logo-preview"><img src={letterSettings.logo_data_url} alt="Pratinjau logo"/><button type="button" className="secondary-button" onClick={()=>setLetterSettings({...letterSettings,logo_data_url:""})}>Hapus logo</button></div>}
                 {settingsMessage && <div className="inline-message">{settingsMessage}</div>}
