@@ -135,7 +135,7 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
         if(id&&!old) return json({error:"Transaksi penjualan tidak ditemukan."},404);
         const previous=(old?JSON.parse(old.items_json||"[]"):[]) as Array<{inventory_id:number;quantity:number}>;
         const restored=new Map<number,number>();
-        for(const item of previous) restored.set(Number(item.inventory_id),(restored.get(Number(item.inventory_id))||0)+Number(item.quantity||0));
+        for(const item of previous) { if(Number(item.inventory_id)>0) restored.set(Number(item.inventory_id),(restored.get(Number(item.inventory_id))||0)+Number(item.quantity||0)); }
         const required=new Map<number,number>();
         for(const item of items) required.set(item.inventory_id,(required.get(item.inventory_id)||0)+item.quantity);
         const ids=[...new Set([...restored.keys(),...required.keys()])];
@@ -145,7 +145,6 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
           const product=byId.get(item.inventory_id);
           if(!product) return json({error:"Barang "+item.item_name+" tidak ditemukan di persediaan. Penjualan dibatalkan."},400);
           const available=Number(product.stock||0)+(restored.get(item.inventory_id)||0);
-          if(required.get(item.inventory_id)!==undefined && required.get(item.inventory_id)!==0 && required.get(item.inventory_id)!==undefined && required.get(item.inventory_id)!==required.get(item.inventory_id)) return json({error:"Jumlah barang tidak valid."},400);
           if(available<(required.get(item.inventory_id)||0)) return json({error:"Stok "+product.item_name+" tidak cukup. Tersedia "+available+" "+product.unit+"."},400);
           item.item_name=String(product.item_name); item.unit=String(product.unit); item.purchase_price=Number(product.purchase_price||0);
         }
