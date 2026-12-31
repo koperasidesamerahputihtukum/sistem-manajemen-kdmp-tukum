@@ -80,6 +80,41 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
       }
       if(request.method==="DELETE") { const id=Number(url.searchParams.get("id")); if(!id)return json({error:"ID anggota tidak valid."},400); await env.DB.prepare("DELETE FROM members WHERE id=?").bind(id).run(); return json({success:true}); }
     }
+
+    if (path === "inventory") {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS inventory_items (id INTEGER PRIMARY KEY AUTOINCREMENT, item_code TEXT NOT NULL UNIQUE, item_name TEXT NOT NULL, category TEXT DEFAULT '', unit TEXT NOT NULL DEFAULT 'pcs', stock REAL NOT NULL DEFAULT 0, minimum_stock REAL NOT NULL DEFAULT 0, purchase_price REAL NOT NULL DEFAULT 0, selling_price REAL NOT NULL DEFAULT 0, supplier TEXT DEFAULT '', notes TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      if (request.method === "GET") {
+        const result = await env.DB.prepare("SELECT id,item_code,item_name,category,unit,stock,minimum_stock,purchase_price,selling_price,supplier,notes,created_at,updated_at FROM inventory_items ORDER BY item_name COLLATE NOCASE ASC").all();
+        return json(result.results);
+      }
+      if (request.method === "POST") {
+        const b = await request.json() as Record<string,unknown>;
+        const name=String(b.item_name||"").trim().slice(0,120), unit=String(b.unit||"pcs").trim().slice(0,20);
+        const stock=Number(b.stock), minimum=Number(b.minimum_stock), purchase=Number(b.purchase_price), selling=Number(b.selling_price);
+        if(!name || !unit || ![stock,minimum,purchase,selling].every(Number.isFinite) || stock<0 || minimum<0 || purchase<0 || selling<0) return json({error:"Nama, satuan, stok, batas minimum, dan harga harus diisi dengan nilai yang valid."},400);
+        let id=Number(b.id||0), code=String(b.item_code||"").trim().slice(0,40);
+        if(id) {
+          const old=await env.DB.prepare("SELECT id,item_code FROM inventory_items WHERE id=?").bind(id).first<{id:number;item_code:string}>();
+          if(!old) return json({error:"Barang tidak ditemukan."},404);
+          if(!code) code=old.item_code;
+          await env.DB.prepare("UPDATE inventory_items SET item_code=?,item_name=?,category=?,unit=?,stock=?,minimum_stock=?,purchase_price=?,selling_price=?,supplier=?,notes=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(code,name,String(b.category||"").slice(0,80),unit,stock,minimum,purchase,selling,String(b.supplier||"").slice(0,120),String(b.notes||"").slice(0,1000),id).run();
+        } else {
+          if(!code) {
+            const seq=await env.DB.prepare("SELECT COALESCE(MAX(id),0)+1 AS n FROM inventory_items").first<{n:number}>();
+            code="BRG-"+String(seq?.n||1).padStart(4,"0");
+          }
+          const result=await env.DB.prepare("INSERT INTO inventory_items (item_code,item_name,category,unit,stock,minimum_stock,purchase_price,selling_price,supplier,notes) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(code,name,String(b.category||"").slice(0,80),unit,stock,minimum,purchase,selling,String(b.supplier||"").slice(0,120),String(b.notes||"").slice(0,1000)).run();
+          id=Number((result as {meta?:{last_row_id?:number}}).meta?.last_row_id||0);
+        }
+        return json(await env.DB.prepare("SELECT id,item_code,item_name,category,unit,stock,minimum_stock,purchase_price,selling_price,supplier,notes,created_at,updated_at FROM inventory_items WHERE id=?").bind(id).first());
+      }
+      if (request.method === "DELETE") {
+        const id=Number(url.searchParams.get("id"));
+        if(!id) return json({error:"ID barang tidak valid."},400);
+        await env.DB.prepare("DELETE FROM inventory_items WHERE id=?").bind(id).run();
+        return json({success:true});
+      }
+    }
     if (path === "sales") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS sales (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_number TEXT NOT NULL UNIQUE, sale_date TEXT NOT NULL, customer TEXT DEFAULT '', payment_method TEXT NOT NULL DEFAULT 'Tunai', items_json TEXT NOT NULL, total_amount REAL NOT NULL DEFAULT 0, notes TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
       if (request.method === "GET") {
