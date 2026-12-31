@@ -65,3 +65,19 @@
 .signature-knowing>p{margin:0 0 8px}
 @media(max-width:760px){.signer-row{grid-template-columns:1fr 1fr}.signer-row .knowing-check{grid-column:1}.signer-editor-heading{align-items:flex-start;flex-direction:column}}
 @media print{.signature-primary{display:flex;justify-content:space-around;gap:24px}.signature-knowing{margin-top:28px}}
+
+/* Perataan blok nomor surat dan susunan tanda tangan */
+.print-letter-meta{margin-left:0!important;text-align:left}
+.print-signature{width:100%;margin:28px 0 0;text-align:center}
+.signature-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:24px;width:100%}
+.signature-person{min-width:0;width:100%;text-align:center}
+.signature-knowing{display:flex;flex-direction:column;align-items:center;margin-top:24px;text-align:center}
+.signature-knowing>p{margin:0 0 8px}
+.signature-third{width:50%;max-width:320px;margin:0 auto}
+@media(max-width:760px){.signature-primary{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.signature-third{width:70%}}
+@media print{
+  .print-letter-meta{margin:18px 0 24px!important;text-align:left}
+  .print-signature{width:100%;margin:28px 0 0;text-align:center}
+  .signature-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+  .signature-third{width:50%;max-width:320px;margin:0 auto}
+}
