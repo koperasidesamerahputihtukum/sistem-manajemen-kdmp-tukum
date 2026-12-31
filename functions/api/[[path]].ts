@@ -81,6 +81,32 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
       if(request.method==="DELETE") { const id=Number(url.searchParams.get("id")); if(!id)return json({error:"ID anggota tidak valid."},400); await env.DB.prepare("DELETE FROM members WHERE id=?").bind(id).run(); return json({success:true}); }
     }
 
+    if (path === "documents") {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS document_archives (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Umum', description TEXT DEFAULT '', file_name TEXT NOT NULL, mime_type TEXT NOT NULL DEFAULT 'application/octet-stream', file_size INTEGER NOT NULL DEFAULT 0, file_data_url TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      if(request.method==="GET") {
+        const result=await env.DB.prepare("SELECT id,title,category,description,file_name,mime_type,file_size,file_data_url,created_at,updated_at FROM document_archives ORDER BY id DESC").all();
+        return json(result.results);
+      }
+      if(request.method==="POST") {
+        const b=await request.json() as Record<string,unknown>;
+        const title=String(b.title||"").trim().slice(0,150), category=String(b.category||"Umum").slice(0,60), description=String(b.description||"").slice(0,1000);
+        const fileName=String(b.file_name||"").trim().slice(0,255), mime=String(b.mime_type||"application/octet-stream").slice(0,120), data=String(b.file_data_url||"");
+        const size=Number(b.file_size||0);
+        if(!title||!fileName||!data.startsWith("data:")||!Number.isInteger(size)||size<=0||size>1000000) return json({error:"Judul dan berkas wajib diisi. Ukuran berkas maksimal 1 MB."},400);
+        if(data.length>1400000) return json({error:"Data berkas terlalu besar untuk disimpan."},400);
+        const result=await env.DB.prepare("INSERT INTO document_archives (title,category,description,file_name,mime_type,file_size,file_data_url) VALUES (?,?,?,?,?,?,?)").bind(title,category,description,fileName,mime,size,data).run();
+        const id=Number((result as {meta?:{last_row_id?:number}}).meta?.last_row_id||0);
+        return json(await env.DB.prepare("SELECT id,title,category,description,file_name,mime_type,file_size,file_data_url,created_at,updated_at FROM document_archives WHERE id=?").bind(id).first());
+      }
+      if(request.method==="DELETE") {
+        const id=Number(url.searchParams.get("id"));
+        if(!id) return json({error:"ID dokumen tidak valid."},400);
+        const exists=await env.DB.prepare("SELECT id FROM document_archives WHERE id=?").bind(id).first();
+        if(!exists) return json({error:"Dokumen tidak ditemukan."},404);
+        await env.DB.prepare("DELETE FROM document_archives WHERE id=?").bind(id).run();
+        return json({success:true});
+      }
+    }
     if (path === "business-units") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS business_units (id INTEGER PRIMARY KEY AUTOINCREMENT, business_name TEXT NOT NULL, business_type TEXT NOT NULL DEFAULT 'Lainnya', address TEXT DEFAULT '', person_in_charge TEXT DEFAULT '', phone TEXT DEFAULT '', start_date TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'Aktif', description TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
       if (request.method === "GET") {
