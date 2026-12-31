@@ -44,7 +44,7 @@ function App() {
   const [letterSettings, setLetterSettings] = useState<LetterSettings>(defaultLetterSettings);
   const [settingsMessage, setSettingsMessage] = useState("");
   const [generatedNumber, setGeneratedNumber] = useState("");
-  const emptyLetter = { letter_type:"Keluar", subject:"", nature:"Biasa", attachment:"", recipient:"", event_day:"", event_date:"", event_time:"", event_place:"", body:"", signatory:"", status:"Draft" };
+  const emptyLetter = { letter_type:"Keluar", subject:"", nature:"Biasa", attachment:"", recipient:"", event_day:"", event_date:"", event_time:"", event_place:"", body:"", closing:"Demikian surat ini kami sampaikan, atas perhatiannya kami sampaikan terima kasih.", signatory:"", status:"Draft" };
   const [letterForm, setLetterForm] = useState(emptyLetter);
   const [signers, setSigners] = useState<Array<{name:string; title:string; knowing:boolean}>>([{name:"", title:"Ketua", knowing:false}]);
 
@@ -77,7 +77,7 @@ function App() {
     event.preventDefault();
     try {
       const eventDay = letterForm.event_date ? new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(new Date(letterForm.event_date + "T00:00:00")) : "";
-      const saved = await window.koprima.saveLetter({ ...letterForm, event_day:eventDay, signatory:JSON.stringify(signers), ...(editingLetter ? { id: editingLetter } : {}) });
+      const saved = await window.koprima.saveLetter({ ...letterForm, event_day:eventDay, signatory:JSON.stringify({ signers, closing:letterForm.closing }), ...(editingLetter ? { id: editingLetter } : {}) });
       setLetters(await window.koprima.listLetters());
       setGeneratedNumber(saved.letter_number);
       setEditingLetter(saved.id);
@@ -88,8 +88,8 @@ function App() {
   }
 
   function editLetter(letter: LetterRecord) {
-    setLetterForm({ letter_type:letter.letter_type, subject:letter.subject, nature:letter.nature, attachment:letter.attachment, recipient:letter.recipient, event_day:letter.event_day, event_date:letter.event_date, event_time:letter.event_time, event_place:letter.event_place, body:letter.body, signatory:letter.signatory, status:letter.status });
-    try { const parsed = JSON.parse(letter.signatory); if (Array.isArray(parsed)) setSigners(parsed); else setSigners([{name:letter.signatory || "",title:letterSettings.signatory || "Ketua",knowing:false}]); } catch { setSigners([{name:letter.signatory || "",title:letterSettings.signatory || "Ketua",knowing:false}]); }
+    setLetterForm({ letter_type:letter.letter_type, subject:letter.subject, nature:letter.nature, attachment:letter.attachment, recipient:letter.recipient, event_day:letter.event_day, event_date:letter.event_date, event_time:letter.event_time, event_place:letter.event_place, body:letter.body, closing:"Demikian surat ini kami sampaikan, atas perhatiannya kami sampaikan terima kasih.", signatory:letter.signatory, status:letter.status });
+    try { const parsed = JSON.parse(letter.signatory); if (Array.isArray(parsed)) setSigners(parsed); else if (parsed && Array.isArray(parsed.signers)) { setSigners(parsed.signers); setLetterForm(current=>({...current,closing:typeof parsed.closing === "string" ? parsed.closing : current.closing})); } else setSigners([{name:letter.signatory || "",title:letterSettings.signatory || "Ketua",knowing:false}]); } catch { setSigners([{name:letter.signatory || "",title:letterSettings.signatory || "Ketua",knowing:false}]); }
     setEditingLetter(letter.id);
     setLetterFormOpen(true);
     setGeneratedNumber(letter.letter_number);
@@ -113,7 +113,6 @@ function App() {
     setBackupMessage(result.canceled ? "Impor dibatalkan." : "Database berhasil dipulihkan. Silakan mulai ulang aplikasi.");
   }
 
-  const closingText = "Demikian surat ini kami sampaikan, atas perhatiannya kami sampaikan terima kasih.";
   const hasEventDetails = Boolean(letterForm.event_date || letterForm.event_time || letterForm.event_place);
 
   const sections = [...new Set(navigation.map((item) => item.section))];
@@ -253,7 +252,8 @@ function App() {
                       <label>Hari, Tanggal<input type="date" value={letterForm.event_date} onChange={e=>setLetterForm({...letterForm,event_date:e.target.value})}/>{letterForm.event_date && <small>{new Intl.DateTimeFormat("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(letterForm.event_date+"T00:00:00"))}</small>}</label>
                       <label>Waktu<input value={letterForm.event_time} onChange={e=>setLetterForm({...letterForm,event_time:e.target.value})} placeholder="08.00 WIB"/></label>
                       <label>Tempat<input value={letterForm.event_place} onChange={e=>setLetterForm({...letterForm,event_place:e.target.value})} placeholder="Lokasi kegiatan"/></label>
-                      <label className="field-wide">Isi / Uraian Surat<textarea rows={8} value={letterForm.body} onChange={e=>setLetterForm({...letterForm,body:e.target.value})} placeholder="Tuliskan maksud dan tujuan surat. Hari, tanggal, waktu, tempat, dan penutup akan ditambahkan otomatis pada hasil surat."/></label>
+                      <label className="field-wide">Isi / Uraian Surat<textarea rows={8} value={letterForm.body} onChange={e=>setLetterForm({...letterForm,body:e.target.value})} placeholder="Tuliskan maksud dan tujuan surat. Hari, tanggal, waktu, dan tempat dapat diisi pada kolom di atas."/></label>
+                      <label className="field-wide">Penutup Surat<textarea rows={3} value={letterForm.closing} onChange={e=>setLetterForm({...letterForm,closing:e.target.value})} placeholder="Masukkan kalimat penutup surat"/></label>
                       <div className="field-wide signer-editor">
                         <div className="signer-editor-heading"><strong>Penandatangan dan Jabatan</strong><button type="button" className="secondary-button" onClick={()=>setSigners([...signers,{name:"",title:"",knowing:signers.length===2}])}><Plus size={15}/> Tambah Penandatangan</button></div>
                         {signers.map((signer,index)=><div className="signer-row" key={index}>
@@ -278,7 +278,7 @@ function App() {
                       </header>
                       <div className="print-letter-meta"><p><span className="meta-label">Nomor</span><span className="meta-colon">:</span><span className="meta-value">{generatedNumber || "Akan dibuat setelah disimpan"}</span></p><p><span className="meta-label">Lampiran</span><span className="meta-colon">:</span><span className="meta-value">{letterForm.attachment || "-"}</span></p><p><span className="meta-label">Perihal</span><span className="meta-colon">:</span><span className="meta-value">{letterForm.subject || "-"}</span></p></div>
                       <p>Kepada Yth.</p><p>{letterForm.recipient || "[Tujuan surat]"}</p><p>di Tempat</p>
-                      <p>Dengan hormat,</p><div className="print-letter-body">{letterForm.body.trim() || "[Isi surat]"}</div>{hasEventDetails && <div className="print-event-details"><p>Kegiatan tersebut akan dilaksanakan pada:</p>{letterForm.event_date && <p><span>Hari/Tanggal</span><span>:</span><span>{new Intl.DateTimeFormat("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(letterForm.event_date+"T00:00:00"))}</span></p>}{letterForm.event_time && <p><span>Waktu</span><span>:</span><span>{letterForm.event_time}</span></p>}{letterForm.event_place && <p><span>Tempat</span><span>:</span><span>{letterForm.event_place}</span></p>}</div>}<div className="print-letter-body">{closingText}</div>
+                      <p>Dengan hormat,</p><div className="print-letter-body">{letterForm.body.trim() || "[Isi surat]"}</div>{hasEventDetails && <div className="print-event-details"><p>Kegiatan tersebut akan dilaksanakan pada:</p>{letterForm.event_date && <p><span>Hari/Tanggal</span><span>:</span><span>{new Intl.DateTimeFormat("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(letterForm.event_date+"T00:00:00"))}</span></p>}{letterForm.event_time && <p><span>Waktu</span><span>:</span><span>{letterForm.event_time}</span></p>}{letterForm.event_place && <p><span>Tempat</span><span>:</span><span>{letterForm.event_place}</span></p>}</div>}<div className="print-letter-body">{letterForm.closing.trim()}</div>
                       <div className={`print-signature signature-count-${signers.length}`}><p className="signature-date">Tukum, {new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric"}).format(new Date())}</p>
                         <div className={`signature-primary ${signers.length===1 ? "signature-single" : "signature-multiple"}`}>
                           {signers.slice(0, signers.length > 2 ? 2 : signers.length).map((x,i)=><div className="signature-person" key={i}>{x.knowing && signers.length===2 && <p>Mengetahui,</p>}<p>{x.title || "[Jabatan]"}</p><br/><br/><p><strong>{x.name || "[Nama Penandatangan]"}</strong></p></div>)}
