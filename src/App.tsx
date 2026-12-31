@@ -285,7 +285,7 @@ function App() {
                         {(letterSettings.phone || letterSettings.email) && <p>{[letterSettings.phone,letterSettings.email].filter(Boolean).join(" · ")}</p>}
                         <hr/>
                       </header>
-                      <div className="print-letter-meta"><p>Nomor: {generatedNumber || "Akan dibuat setelah disimpan"}</p><p>Lampiran: {letterForm.attachment || "-"}</p><p>Perihal: {letterForm.subject || "-"}</p></div>
+                      <div className="print-letter-meta"><p><span className="meta-label">Nomor</span><span className="meta-colon">:</span><span className="meta-value">{generatedNumber || "Akan dibuat setelah disimpan"}</span></p><p><span className="meta-label">Lampiran</span><span className="meta-colon">:</span><span className="meta-value">{letterForm.attachment || "-"}</span></p><p><span className="meta-label">Perihal</span><span className="meta-colon">:</span><span className="meta-value">{letterForm.subject || "-"}</span></p></div>
                       <p>Kepada Yth.</p><p>{letterForm.recipient || "[Tujuan surat]"}</p><p>di Tempat</p>
                       <p>Dengan hormat,</p><div className="print-letter-body">{previewLetterBody || "[Isi surat]"}</div>
                       <div className={`print-signature signature-count-${signers.length}`}><p className="signature-date">Tukum, {new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric"}).format(new Date())}</p>
