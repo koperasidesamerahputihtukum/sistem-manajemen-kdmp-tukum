@@ -14,7 +14,7 @@
 
 
 /* Pratinjau dan cetak surat A4 / F4 */
-.letter-preview-screen{display:block;margin:28px auto 0;padding:26px 34px;background:#fff;border:1px solid #e1e7e1;border-radius:8px;max-width:760px;min-height:520px;color:#202923;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55;box-shadow:0 5px 22px #1b3a2410}
+.letter-preview-screen{display:block;margin:28px auto 0;padding:26px 34px;background:#fff;border:1px solid #e1e7e1;border-radius:8px;width:215mm;max-width:100%;min-height:330mm;color:#202923;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55;box-shadow:0 5px 22px #1b3a2410}
 .preview-caption{font:700 9px 'DM Sans',sans-serif;letter-spacing:1.1px;color:#78907d;border-bottom:1px solid #edf1ed;padding-bottom:12px;margin-bottom:20px}
 .print-logo{float:left;max-width:96px;max-height:96px;object-fit:contain;margin:0 16px 8px 0}
 .print-letterhead{min-height:82px;text-align:center;margin-bottom:24px}
@@ -32,7 +32,11 @@
 @media print{
   body *{visibility:hidden!important}
   .print-document,.print-document *{visibility:visible!important}
-  .print-document{display:block!important;position:absolute;inset:0 auto auto 0;width:100%;max-width:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;color:#111;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55;background:#fff}
+  html,body{margin:0!important;padding:0!important;width:auto!important;min-width:0!important;background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .print-document{display:block!important;position:relative!important;inset:auto!important;width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#111;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55;background:#fff!important}
+  .print-document,.print-document *{break-inside:auto}
+  .print-signature,.print-letterhead,.print-event-details{break-inside:avoid}
+  .print-letter-body{orphans:3;widows:3}
   .preview-caption{display:none}
   .print-letterhead{text-align:center;margin-bottom:24px}
   .print-letterhead h1{font-size:15pt;font-weight:700;margin:0 0 4px;letter-spacing:.4px}
