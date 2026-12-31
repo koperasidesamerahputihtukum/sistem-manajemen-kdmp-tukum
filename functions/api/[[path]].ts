@@ -11,7 +11,7 @@ const randomHex = (length = 32) => { const bytes = new Uint8Array(length); crypt
 const digest = async (value: string) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
 async function passwordHash(password: string, salt: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 210000, hash: "SHA-256" }, key, 256);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
   return hex(new Uint8Array(bits));
 }
 function cookie(request: Request) { return request.headers.get("Cookie")?.match(/(?:^|; )koprima_session=([^;]+)/)?.[1] || ""; }
