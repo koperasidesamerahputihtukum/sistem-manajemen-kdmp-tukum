@@ -102,11 +102,84 @@ function App() {
     try { await window.koprima.deleteMember(id); setMembers(await window.koprima.listMembers()); setMemberMessage("Data anggota berhasil dihapus."); }
     catch(error) { setMemberMessage(error instanceof Error?error.message:"Data anggota gagal dihapus."); }
   }
-  function downloadMemberCard(member:MemberRecord) {
-    const esc=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
-    const uploadedLogo = letterSettings.logo_data_url ? `<circle cx="890" cy="95" r="55" fill="#d9bd77"/><image href="${letterSettings.logo_data_url}" x="844" y="49" width="92" height="92" preserveAspectRatio="xMidYMid meet"/>` : "";
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1011" height="638" viewBox="0 0 1011 638"><defs><linearGradient id="g"><stop stop-color="#123d2b"/><stop offset="1" stop-color="#286443"/></linearGradient></defs><rect width="1011" height="638" rx="36" fill="#f8faf7"/><path d="M0 36Q0 0 36 0H975Q1011 0 1011 36V190H0Z" fill="url(#g)"/><text x="55" y="100" font-family="Arial" font-size="34" font-weight="bold" fill="white">KARTU TANDA ANGGOTA</text><text x="55" y="145" font-family="Arial" font-size="18" fill="#e6eee8">KOPERASI DESA MERAH PUTIH TUKUM</text>${uploadedLogo}<text x="55" y="255" font-family="Arial" font-size="18" fill="#68766c">NOMOR ANGGOTA</text><text x="55" y="300" font-family="Arial" font-size="31" font-weight="bold" fill="#173d2e">${esc(member.member_number)}</text><text x="55" y="365" font-family="Arial" font-size="18" fill="#68766c">NAMA LENGKAP</text><text x="55" y="407" font-family="Arial" font-size="28" font-weight="bold" fill="#173d2e">${esc(member.full_name)}</text><text x="55" y="470" font-family="Arial" font-size="18" fill="#68766c">NIK</text><text x="55" y="505" font-family="Arial" font-size="23" fill="#26392d">${esc(member.national_id||"-")}</text><text x="530" y="470" font-family="Arial" font-size="18" fill="#68766c">TANGGAL BERGABUNG</text><text x="530" y="505" font-family="Arial" font-size="23" fill="#26392d">${esc(member.join_date||"-")}</text><rect x="0" y="555" width="1011" height="83" fill="#e9efe9"/><text x="55" y="606" font-family="Arial" font-size="19" font-weight="bold" fill="#24553a">STATUS: ${esc(member.status.toUpperCase())}</text></svg>`;
-    const url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml;charset=utf-8"})); const a=document.createElement("a"); a.href=url; a.download=`Kartu-Anggota-${member.member_number}.svg`; a.click(); URL.revokeObjectURL(url);
+  async function downloadMemberCard(member:MemberRecord) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1011;
+    canvas.height = 638;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) { setMemberMessage("Kartu PDF tidak dapat dibuat di browser ini."); return; }
+
+    const roundedRect = (x:number,y:number,w:number,h:number,r:number) => {
+      ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill();
+    };
+    ctx.fillStyle = "#ffffff"; roundedRect(0,0,1011,638,34);
+    ctx.save(); ctx.beginPath(); ctx.roundRect(0,0,1011,638,34); ctx.clip();
+    const header = ctx.createLinearGradient(0,0,1011,190);
+    header.addColorStop(0,"#a71930"); header.addColorStop(1,"#d52b42");
+    ctx.fillStyle = header; ctx.fillRect(0,0,1011,194);
+    ctx.fillStyle = "#d7ad55"; ctx.fillRect(0,188,1011,7);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 35px Arial"; ctx.fillText("KARTU TANDA ANGGOTA",55,85,720);
+    ctx.font = "bold 22px Arial"; ctx.fillText("KOPERASI DESA MERAH PUTIH TUKUM",55,126,720);
+    ctx.font = "17px Arial"; ctx.fillStyle = "#fff0f1";
+    const address = letterSettings.address?.trim() || "Alamat koperasi belum diatur";
+    ctx.fillText("Alamat : " + address,55,160,735);
+    ctx.restore();
+
+    if (letterSettings.logo_data_url) {
+      try {
+        const logo = new Image();
+        await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error("Logo tidak dapat dibaca"));logo.src=letterSettings.logo_data_url;});
+        ctx.fillStyle="#ffffff"; roundedRect(824,35,145,145,22);
+        const ratio=Math.min(116/logo.width,116/logo.height);
+        const w=logo.width*ratio,h=logo.height*ratio;
+        ctx.drawImage(logo,838+(116-w)/2,49+(116-h)/2,w,h);
+      } catch { setMemberMessage("Logo tidak dapat dimuat ke kartu. Periksa kembali logo pada Pengaturan Kop Surat."); return; }
+    }
+
+    ctx.fillStyle="#fff8f0"; roundedRect(36,220,939,300,22);
+    ctx.fillStyle="#a71930"; ctx.font="bold 17px Arial"; ctx.fillText("NOMOR ANGGOTA",65,267);
+    ctx.fillStyle="#242424"; ctx.font="bold 31px Arial"; ctx.fillText(member.member_number,65,307,850);
+    ctx.fillStyle="#a71930"; ctx.font="bold 17px Arial"; ctx.fillText("NAMA LENGKAP",65,365);
+    ctx.fillStyle="#202020"; ctx.font="bold 27px Arial"; ctx.fillText(member.full_name,65,405,850);
+    ctx.fillStyle="#a71930"; ctx.font="bold 16px Arial"; ctx.fillText("NIK",65,458);
+    ctx.fillStyle="#252525"; ctx.font="21px Arial"; ctx.fillText(member.national_id||"-",65,490,390);
+    ctx.fillStyle="#a71930"; ctx.font="bold 16px Arial"; ctx.fillText("TANGGAL BERGABUNG",530,458);
+    ctx.fillStyle="#252525"; ctx.font="21px Arial"; ctx.fillText(member.join_date||"-",530,490,390);
+    ctx.fillStyle="#a71930"; ctx.fillRect(0,550,1011,88);
+    ctx.fillStyle="#ffffff"; ctx.font="bold 20px Arial"; ctx.fillText("STATUS KEANGGOTAAN: "+member.status.toUpperCase(),55,603,900);
+    ctx.fillStyle="#d7ad55"; ctx.fillRect(0,546,1011,5);
+
+    const jpegData=canvas.toDataURL("image/jpeg",0.94).split(",")[1];
+    const binary=atob(jpegData);
+    const imageBytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++) imageBytes[i]=binary.charCodeAt(i);
+    const encoder=new TextEncoder();
+    const chunks:Uint8Array[]=[];
+    const offsets:number[]=[0];
+    let length=0;
+    const push=(part:Uint8Array)=>{chunks.push(part);length+=part.length;};
+    const ascii=(s:string)=>encoder.encode(s);
+    const object=(id:number,parts:Uint8Array[])=>{
+      offsets[id]=length; push(ascii(id+" 0 obj\n"));
+      for(const part of parts) push(part);
+      push(ascii("\nendobj\n"));
+    };
+    push(ascii("%PDF-1.4\n%KOPRIMA\n"));
+    object(1,[ascii("<< /Type /Catalog /Pages 2 0 R >>")]);
+    object(2,[ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")]);
+    object(3,[ascii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 242.65 153.02] /Resources << /XObject << /Card 4 0 R >> >> /Contents 5 0 R >>")]);
+    object(4,[ascii("<< /Type /XObject /Subtype /Image /Width 1011 /Height 638 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+imageBytes.length+" >>\nstream\n"),imageBytes,ascii("\nendstream")]);
+    const content=ascii("q\n242.65 0 0 153.02 0 0 cm\n/Card Do\nQ");
+    object(5,[ascii("<< /Length "+content.length+" >>\nstream\n"),content,ascii("\nendstream")]);
+    const xref=length;
+    push(ascii("xref\n0 6\n0000000000 65535 f \n"));
+    for(let i=1;i<=5;i++) push(ascii(String(offsets[i]).padStart(10,"0")+" 00000 n \n"));
+    push(ascii("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF"));
+    const pdf=new Blob(chunks,{type:"application/pdf"});
+    const url=URL.createObjectURL(pdf);
+    const link=document.createElement("a"); link.href=url; link.download="Kartu-Anggota-"+member.member_number+".pdf";
+    document.body.appendChild(link); link.click(); link.remove();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
 
   async function saveLetter(event: FormEvent<HTMLFormElement>) {
