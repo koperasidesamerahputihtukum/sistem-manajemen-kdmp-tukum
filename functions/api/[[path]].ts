@@ -117,6 +117,7 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
     }
     if (path === "sales") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS sales (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_number TEXT NOT NULL UNIQUE, sale_date TEXT NOT NULL, customer TEXT DEFAULT '', payment_method TEXT NOT NULL DEFAULT 'Tunai', items_json TEXT NOT NULL, total_amount REAL NOT NULL DEFAULT 0, notes TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS inventory_items (id INTEGER PRIMARY KEY AUTOINCREMENT, item_code TEXT NOT NULL UNIQUE, item_name TEXT NOT NULL, category TEXT DEFAULT '', unit TEXT NOT NULL DEFAULT 'pcs', stock REAL NOT NULL DEFAULT 0, minimum_stock REAL NOT NULL DEFAULT 0, purchase_price REAL NOT NULL DEFAULT 0, selling_price REAL NOT NULL DEFAULT 0, supplier TEXT DEFAULT '', notes TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
       if (request.method === "GET") {
         const result = await env.DB.prepare("SELECT id,invoice_number,sale_date,customer,payment_method,items_json,total_amount,notes,created_at,updated_at FROM sales ORDER BY sale_date DESC,id DESC").all();
         return json((result.results || []).map((row:any) => ({...row,items:JSON.parse(String(row.items_json || "[]"))})));
@@ -124,30 +125,65 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
       if (request.method === "POST") {
         const b = await request.json() as Record<string,unknown>;
         const rawItems = Array.isArray(b.items) ? b.items : [];
-        const items = rawItems.map((raw:any) => ({item_name:String(raw.item_name || "").trim().slice(0,120),quantity:Number(raw.quantity),unit:String(raw.unit || "pcs").trim().slice(0,20),purchase_price:Number(raw.purchase_price ?? 0),unit_price:Number(raw.unit_price)}));
-        if (!items.length || items.some(x=>!x.item_name || !Number.isFinite(x.quantity) || x.quantity<=0 || !Number.isFinite(x.unit_price) || x.unit_price<0 || !Number.isFinite(x.purchase_price) || x.purchase_price<0)) return json({error:"Minimal satu barang harus diisi dengan jumlah dan harga yang valid."},400);
+        const items = rawItems.map((raw:any) => ({inventory_id:Number(raw.inventory_id),item_name:String(raw.item_name || "").trim().slice(0,120),quantity:Number(raw.quantity),unit:String(raw.unit || "pcs").trim().slice(0,20),purchase_price:Number(raw.purchase_price ?? 0),unit_price:Number(raw.unit_price)}));
+        if (!items.length || items.some(x=>!Number.isInteger(x.inventory_id)||x.inventory_id<=0||!x.item_name||!Number.isFinite(x.quantity)||x.quantity<=0||!Number.isFinite(x.unit_price)||x.unit_price<0)) return json({error:"Pilih barang yang terdaftar di persediaan, lalu isi jumlah dan harga jual dengan benar."},400);
         const saleDate=String(b.sale_date || ""), customer=String(b.customer || "").trim().slice(0,120), payment=String(b.payment_method || "Tunai");
         if (!/^\d{4}-\d{2}-\d{2}$/.test(saleDate)) return json({error:"Tanggal penjualan tidak valid."},400);
         const notes=String(b.notes || "").slice(0,1000), total=items.reduce((sum,x)=>sum+x.quantity*x.unit_price,0);
-        let id=Number(b.id || 0), invoice="";
-        if (id) {
-          const old=await env.DB.prepare("SELECT invoice_number FROM sales WHERE id=?").bind(id).first<{invoice_number:string}>();
-          if(!old) return json({error:"Transaksi penjualan tidak ditemukan."},404);
-          invoice=old.invoice_number;
-          await env.DB.prepare("UPDATE sales SET sale_date=?,customer=?,payment_method=?,items_json=?,total_amount=?,notes=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(saleDate,customer,payment,JSON.stringify(items),total,notes,id).run();
-        } else {
-          const year=saleDate.slice(0,4), seq=await env.DB.prepare("SELECT COUNT(*) AS n FROM sales WHERE invoice_number LIKE ?").bind("JUAL-"+year+"-%").first<{n:number}>(), number="JUAL-"+year+"-"+String(Number(seq?.n || 0)+1).padStart(4,"0");
-          invoice=number;
-          const result=await env.DB.prepare("INSERT INTO sales (invoice_number,sale_date,customer,payment_method,items_json,total_amount,notes) VALUES (?,?,?,?,?,?,?)").bind(invoice,saleDate,customer,payment,JSON.stringify(items),total,notes).run();
-          id=Number((result as {meta?:{last_row_id?:number}}).meta?.last_row_id || 0);
+        const id=Number(b.id || 0);
+        const old=id?await env.DB.prepare("SELECT invoice_number,items_json FROM sales WHERE id=?").bind(id).first<{invoice_number:string;items_json:string}>():null;
+        if(id&&!old) return json({error:"Transaksi penjualan tidak ditemukan."},404);
+        const previous=(old?JSON.parse(old.items_json||"[]"):[]) as Array<{inventory_id:number;quantity:number}>;
+        const restored=new Map<number,number>();
+        for(const item of previous) restored.set(Number(item.inventory_id),(restored.get(Number(item.inventory_id))||0)+Number(item.quantity||0));
+        const required=new Map<number,number>();
+        for(const item of items) required.set(item.inventory_id,(required.get(item.inventory_id)||0)+item.quantity);
+        const ids=[...new Set([...restored.keys(),...required.keys()])];
+        const currentRows=ids.length?await env.DB.prepare("SELECT id,item_name,stock,purchase_price,selling_price,unit FROM inventory_items WHERE id IN ("+ids.map(()=>"?").join(",")+")").bind(...ids).all<any>():{results:[]};
+        const byId=new Map((currentRows.results||[]).map((x:any)=>[Number(x.id),x]));
+        for(const item of items){
+          const product=byId.get(item.inventory_id);
+          if(!product) return json({error:"Barang "+item.item_name+" tidak ditemukan di persediaan. Penjualan dibatalkan."},400);
+          const available=Number(product.stock||0)+(restored.get(item.inventory_id)||0);
+          if(required.get(item.inventory_id)!==undefined && required.get(item.inventory_id)!==0 && required.get(item.inventory_id)!==undefined && required.get(item.inventory_id)!==required.get(item.inventory_id)) return json({error:"Jumlah barang tidak valid."},400);
+          if(available<(required.get(item.inventory_id)||0)) return json({error:"Stok "+product.item_name+" tidak cukup. Tersedia "+available+" "+product.unit+"."},400);
+          item.item_name=String(product.item_name); item.unit=String(product.unit); item.purchase_price=Number(product.purchase_price||0);
         }
-        const saved=await env.DB.prepare("SELECT id,invoice_number,sale_date,customer,payment_method,items_json,total_amount,notes,created_at,updated_at FROM sales WHERE id=?").bind(id).first<any>();
-        return json({...saved,items:JSON.parse(String(saved?.items_json || "[]"))});
+        const statements:any[]=[];
+        for(const productId of ids){
+          const product=byId.get(productId);
+          if(!product) return json({error:"Barang transaksi lama tidak ditemukan di persediaan. Hubungi administrator."},409);
+          const newStock=Number(product.stock||0)+(restored.get(productId)||0)-(required.get(productId)||0);
+          if(newStock<0) return json({error:"Stok tidak mencukupi untuk transaksi ini."},409);
+          statements.push(env.DB.prepare("UPDATE inventory_items SET stock=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(newStock,productId));
+        }
+        let invoice=old?.invoice_number||"";
+        if(id) statements.push(env.DB.prepare("UPDATE sales SET sale_date=?,customer=?,payment_method=?,items_json=?,total_amount=?,notes=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(saleDate,customer,payment,JSON.stringify(items),total,notes,id));
+        else {
+          const year=saleDate.slice(0,4), seq=await env.DB.prepare("SELECT COUNT(*) AS n FROM sales WHERE invoice_number LIKE ?").bind("JUAL-"+year+"-%").first<{n:number}>();
+          invoice="JUAL-"+year+"-"+String(Number(seq?.n||0)+1).padStart(4,"0");
+          statements.push(env.DB.prepare("INSERT INTO sales (invoice_number,sale_date,customer,payment_method,items_json,total_amount,notes) VALUES (?,?,?,?,?,?,?)").bind(invoice,saleDate,customer,payment,JSON.stringify(items),total,notes));
+        }
+        const results=await env.DB.batch(statements);
+        let savedId=id;
+        if(!id) savedId=Number((results[results.length-1] as any)?.meta?.last_row_id||0);
+        const saved=await env.DB.prepare("SELECT id,invoice_number,sale_date,customer,payment_method,items_json,total_amount,notes,created_at,updated_at FROM sales WHERE id=?").bind(savedId).first<any>();
+        return json({...saved,items:JSON.parse(String(saved?.items_json||"[]"))});
       }
       if (request.method === "DELETE") {
         const id=Number(url.searchParams.get("id"));
         if(!id) return json({error:"ID transaksi tidak valid."},400);
-        await env.DB.prepare("DELETE FROM sales WHERE id=?").bind(id).run();
+        const old=await env.DB.prepare("SELECT items_json FROM sales WHERE id=?").bind(id).first<{items_json:string}>();
+        if(!old) return json({error:"Transaksi penjualan tidak ditemukan."},404);
+        const items=JSON.parse(old.items_json||"[]") as Array<{inventory_id:number;quantity:number}>;
+        const totals=new Map<number,number>();
+        for(const item of items) totals.set(Number(item.inventory_id),(totals.get(Number(item.inventory_id))||0)+Number(item.quantity||0));
+        const statements:any[]=[];
+        for(const [productId,qty] of totals){
+          statements.push(env.DB.prepare("UPDATE inventory_items SET stock=stock+?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(qty,productId));
+        }
+        statements.push(env.DB.prepare("DELETE FROM sales WHERE id=?").bind(id));
+        await env.DB.batch(statements);
         return json({success:true});
       }
     }
