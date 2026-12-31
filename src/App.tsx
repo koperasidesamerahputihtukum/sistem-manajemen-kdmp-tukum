@@ -289,8 +289,10 @@ function App() {
                       <p>Kepada Yth.</p><p>{letterForm.recipient || "[Tujuan surat]"}</p><p>di Tempat</p>
                       <p>Dengan hormat,</p><div className="print-letter-body">{previewLetterBody || "[Isi surat]"}</div>
                       <div className="print-signature"><p>Tukum, {new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric"}).format(new Date())}</p>
-                        <div className="signature-primary">{signers.filter(x=>!x.knowing).map((x,i)=><div className="signature-person" key={i}><p>{x.title || "[Jabatan]"}</p><br/><br/><p><strong>{x.name || "[Nama Penandatangan]"}</strong></p></div>)}</div>
-                        {signers.some(x=>x.knowing) && <div className="signature-knowing"><p>Mengetahui,</p><div className="signature-primary">{signers.filter(x=>x.knowing).map((x,i)=><div className="signature-person" key={i}><p>{x.title || "[Jabatan]"}</p><br/><br/><p><strong>{x.name || "[Nama Penandatangan]"}</strong></p></div>)}</div></div>}
+                        <div className="signature-primary">
+                          {signers.slice(0, signers.length > 2 ? 2 : signers.length).map((x,i)=><div className="signature-person" key={i}>{x.knowing && signers.length===2 && <p>Mengetahui,</p>}<p>{x.title || "[Jabatan]"}</p><br/><br/><p><strong>{x.name || "[Nama Penandatangan]"}</strong></p></div>)}
+                        </div>
+                        {signers.length>2 && <div className="signature-knowing"><p>Mengetahui,</p>{signers.slice(2).map((x,i)=><div className="signature-person signature-third" key={i}><p>{x.title || "[Jabatan]"}</p><br/><br/><p><strong>{x.name || "[Nama Penandatangan]"}</strong></p></div>)}</div>}
                       </div>
                     </article>
                   </form>
