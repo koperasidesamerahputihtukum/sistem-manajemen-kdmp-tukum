@@ -114,8 +114,6 @@ function App() {
   }
 
   const closingText = "Demikian surat ini kami sampaikan, atas perhatiannya kami sampaikan terima kasih.";
-  const eventDayValue = letterForm.event_date ? new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(new Date(letterForm.event_date + "T00:00:00")) : "";
-  const eventDay = eventDayValue ? "Hari: " + eventDayValue : "";
   const eventDetails = [
     letterForm.event_date ? "Hari/Tanggal: " + new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(letterForm.event_date + "T00:00:00")) : "",
     letterForm.event_time ? "Waktu: " + letterForm.event_time : "",
@@ -266,11 +264,11 @@ function App() {
                       <label>Tempat<input value={letterForm.event_place} onChange={e=>setLetterForm({...letterForm,event_place:e.target.value})} placeholder="Lokasi kegiatan"/></label>
                       <label className="field-wide">Isi / Uraian Surat<textarea rows={8} value={letterForm.body} onChange={e=>setLetterForm({...letterForm,body:e.target.value})} placeholder="Tuliskan maksud dan tujuan surat. Hari, tanggal, waktu, tempat, dan penutup akan ditambahkan otomatis pada hasil surat."/></label>
                       <div className="field-wide signer-editor">
-                        <div className="signer-editor-heading"><strong>Penandatangan dan Jabatan</strong><button type="button" className="secondary-button" onClick={()=>setSigners([...signers,{name:"",title:"",knowing:signers.length>=2}])}><Plus size={15}/> Tambah Penandatangan</button></div>
+                        <div className="signer-editor-heading"><strong>Penandatangan dan Jabatan</strong><button type="button" className="secondary-button" onClick={()=>setSigners([...signers,{name:"",title:"",knowing:signers.length===2}])}><Plus size={15}/> Tambah Penandatangan</button></div>
                         {signers.map((signer,index)=><div className="signer-row" key={index}>
                           <label>Nama<input value={signer.name} onChange={e=>setSigners(signers.map((x,i)=>i===index?{...x,name:e.target.value}:x))} placeholder="Nama lengkap"/></label>
                           <label>Jabatan<input value={signer.title} onChange={e=>setSigners(signers.map((x,i)=>i===index?{...x,title:e.target.value}:x))} placeholder="Contoh: Ketua"/></label>
-                          <label className="knowing-check"><input type="checkbox" checked={signer.knowing} onChange={e=>setSigners(signers.map((x,i)=>i===index?{...x,knowing:e.target.checked}:x))}/> Mengetahui</label>
+                          <label className="knowing-check"><input type="checkbox" checked={signer.knowing} onChange={e=>setSigners(signers.map((x,i)=>({...x,knowing:i===index?e.target.checked:false} )))}/> Mengetahui</label>
                           {signers.length>1 && <button type="button" className="table-icon-button" title="Hapus penandatangan" onClick={()=>setSigners(signers.filter((_,i)=>i!==index))}><Trash2 size={16}/></button>}
                         </div>)}
                         <small>Jika ada dua penandatangan, centang orang yang bertugas mengetahui. Jika ada tiga, penandatangan ketiga otomatis ditandai Mengetahui.</small>
