@@ -13,19 +13,36 @@
 @media(max-width:760px){.letter-fields{grid-template-columns:1fr}.field-wide{grid-column:auto}.letter-form-heading{align-items:flex-start;flex-direction:column}.letter-toolbar{align-items:flex-start;flex-direction:column}.search-box{max-width:none;width:100%}}
 
 
-/* Pengaturan cetak surat A4 / F4 */
-.print-document{display:none}
+/* Pratinjau dan cetak surat A4 / F4 */
+.letter-preview-screen{display:block;margin:28px auto 0;padding:26px 34px;background:#fff;border:1px solid #e1e7e1;border-radius:8px;max-width:760px;min-height:520px;color:#202923;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55;box-shadow:0 5px 22px #1b3a2410}
+.preview-caption{font:700 9px 'DM Sans',sans-serif;letter-spacing:1.1px;color:#78907d;border-bottom:1px solid #edf1ed;padding-bottom:12px;margin-bottom:20px}
+.print-logo{float:left;max-width:76px;max-height:76px;object-fit:contain;margin:0 16px 8px 0}
+.print-letterhead{min-height:82px;text-align:center;margin-bottom:24px}
+.print-letterhead h1{font-size:15pt;font-weight:700;margin:0 0 4px;letter-spacing:.4px}
+.print-letterhead p{font-size:9pt;margin:0 0 3px}
+.print-letterhead hr{clear:both;border:0;border-top:3px double #111;margin:12px 0 0}
+.print-letter-meta{margin:18px 0 24px 52%;font-size:10pt}
+.print-letter-meta p{margin:2px 0}
+.print-document>p{margin:3px 0}
+.print-letter-body{white-space:pre-wrap;margin:18px 0;min-height:100px}
+.print-signature{width:42%;margin:28px 0 0 auto;text-align:center;break-inside:avoid}
+.logo-preview{display:flex;align-items:center;gap:15px;margin-top:14px;padding:12px;background:#f7f9f7;border-radius:8px}
+.logo-preview img{width:70px;height:70px;object-fit:contain;background:#fff;border:1px solid #e5ebe5;border-radius:6px}
+@media(max-width:760px){.letter-preview-screen{padding:18px 14px;overflow-wrap:anywhere}.print-letter-meta{margin-left:25%}.print-signature{width:55%}}
 @media print{
   body *{visibility:hidden!important}
   .print-document,.print-document *{visibility:visible!important}
-  .print-document{display:block!important;position:absolute;inset:0 auto auto 0;width:100%;color:#111;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55;background:#fff}
+  .print-document{display:block!important;position:absolute;inset:0 auto auto 0;width:100%;max-width:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;color:#111;font-family:Arial,sans-serif;font-size:11pt;line-height:1.55;background:#fff}
+  .preview-caption{display:none}
   .print-letterhead{text-align:center;margin-bottom:24px}
   .print-letterhead h1{font-size:15pt;font-weight:700;margin:0 0 4px;letter-spacing:.4px}
-  .print-letterhead p{font-size:9pt;margin:0 0 8px}
+  .print-letterhead p{font-size:9pt;margin:0 0 3px}
   .print-letterhead hr{border:0;border-top:3px double #111;margin:8px 0 0}
   .print-letter-meta{margin:18px 0 24px 52%;font-size:10pt}
   .print-letter-meta p{margin:2px 0}
   .print-document>p{margin:3px 0}
   .print-letter-body{white-space:pre-wrap;margin:18px 0;min-height:100px}
   .print-signature{width:42%;margin:28px 0 0 auto;text-align:center;break-inside:avoid}
+  .print-logo{max-width:76px;max-height:76px}
+  .logo-preview{display:none}
 }
