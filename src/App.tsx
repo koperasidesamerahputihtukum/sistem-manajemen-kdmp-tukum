@@ -35,6 +35,13 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [backupMessage, setBackupMessage] = useState("");
   const [letters, setLetters] = useState<LetterRecord[]>([]);
+  const [members, setMembers] = useState<MemberRecord[]>([]);
+  const [memberSearch, setMemberSearch] = useState("");
+  const [memberFormOpen, setMemberFormOpen] = useState(false);
+  const [editingMember, setEditingMember] = useState<number | null>(null);
+  const [memberMessage, setMemberMessage] = useState("");
+  const emptyMember = { full_name:"", national_id:"", phone:"", address:"", join_date:new Date().toISOString().slice(0,10), status:"Aktif" };
+  const [memberForm, setMemberForm] = useState(emptyMember);
   const [letterSearch, setLetterSearch] = useState("");
   const [letterFormOpen, setLetterFormOpen] = useState(false);
   const [editingLetter, setEditingLetter] = useState<number | null>(null);
@@ -68,10 +75,38 @@ function App() {
     if (authenticated) {
       window.koprima.getLetterSettings().then(value => setLetterSettings({ ...defaultLetterSettings, ...value })).catch(() => setSettingsMessage("Pengaturan kop surat gagal dimuat."));
     }
+    if (authenticated && active === "Keanggotaan") {
+      window.koprima.listMembers().then(setMembers).catch(() => setMemberMessage("Gagal memuat data anggota."));
+    }
     if (authenticated && active === "Persuratan") {
       window.koprima.listLetters().then(setLetters).catch(() => setLetterMessage("Gagal memuat arsip surat."));
     }
   }, [authenticated, active]);
+
+
+  async function saveMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await window.koprima.saveMember({ ...memberForm, ...(editingMember ? { id:editingMember } : {}) });
+      setMembers(await window.koprima.listMembers());
+      setMemberMessage(editingMember ? "Data anggota berhasil diperbarui." : "Anggota berhasil didaftarkan.");
+      setMemberFormOpen(false); setEditingMember(null); setMemberForm(emptyMember);
+    } catch (error) { setMemberMessage(error instanceof Error ? error.message : "Data anggota gagal disimpan."); }
+  }
+  function editMember(member:MemberRecord) {
+    setMemberForm({full_name:member.full_name,national_id:member.national_id,phone:member.phone,address:member.address,join_date:member.join_date,status:member.status});
+    setEditingMember(member.id); setMemberFormOpen(true); setMemberMessage("");
+  }
+  async function removeMember(id:number) {
+    if(!window.confirm("Hapus data anggota ini?")) return;
+    try { await window.koprima.deleteMember(id); setMembers(await window.koprima.listMembers()); setMemberMessage("Data anggota berhasil dihapus."); }
+    catch(error) { setMemberMessage(error instanceof Error?error.message:"Data anggota gagal dihapus."); }
+  }
+  function downloadMemberCard(member:MemberRecord) {
+    const esc=(v:string)=>v.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1011" height="638" viewBox="0 0 1011 638"><defs><linearGradient id="g"><stop stop-color="#123d2b"/><stop offset="1" stop-color="#286443"/></linearGradient></defs><rect width="1011" height="638" rx="36" fill="#f8faf7"/><path d="M0 36Q0 0 36 0H975Q1011 0 1011 36V190H0Z" fill="url(#g)"/><text x="55" y="78" font-family="Arial" font-size="27" font-weight="bold" fill="#d9bd77">KOPRIMA</text><text x="55" y="125" font-family="Arial" font-size="34" font-weight="bold" fill="white">KARTU TANDA ANGGOTA</text><text x="55" y="160" font-family="Arial" font-size="18" fill="#e6eee8">KOPERASI DESA MERAH PUTIH TUKUM</text><circle cx="890" cy="95" r="48" fill="#d9bd77"/><text x="890" y="110" text-anchor="middle" font-family="Arial" font-size="42" font-weight="bold" fill="#173d2e">K</text><text x="55" y="255" font-family="Arial" font-size="18" fill="#68766c">NOMOR ANGGOTA</text><text x="55" y="300" font-family="Arial" font-size="31" font-weight="bold" fill="#173d2e">${esc(member.member_number)}</text><text x="55" y="365" font-family="Arial" font-size="18" fill="#68766c">NAMA LENGKAP</text><text x="55" y="407" font-family="Arial" font-size="28" font-weight="bold" fill="#173d2e">${esc(member.full_name)}</text><text x="55" y="470" font-family="Arial" font-size="18" fill="#68766c">NIK</text><text x="55" y="505" font-family="Arial" font-size="23" fill="#26392d">${esc(member.national_id||"-")}</text><text x="530" y="470" font-family="Arial" font-size="18" fill="#68766c">TANGGAL BERGABUNG</text><text x="530" y="505" font-family="Arial" font-size="23" fill="#26392d">${esc(member.join_date||"-")}</text><rect x="0" y="555" width="1011" height="83" fill="#e9efe9"/><text x="55" y="606" font-family="Arial" font-size="19" font-weight="bold" fill="#24553a">STATUS: ${esc(member.status.toUpperCase())}</text><text x="955" y="606" text-anchor="end" font-family="Arial" font-size="17" fill="#68766c">KARTU ANGGOTA KOPRIMA</text></svg>`;
+    const url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml;charset=utf-8"})); const a=document.createElement("a"); a.href=url; a.download=`Kartu-Anggota-${member.member_number}.svg`; a.click(); URL.revokeObjectURL(url);
+  }
 
   async function saveLetter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -298,6 +333,29 @@ function App() {
                 )}
               </section>
             </div>
+          ) : active === "Keanggotaan" ? (
+            <div className="members-module"><section className="panel">
+              <div className="panel-heading"><div><h2>Data Anggota Koperasi</h2><p>Kelola anggota KDMP Tukum dan unduh kartu tanda anggota.</p></div><button className="primary-button" onClick={()=>{setMemberForm(emptyMember);setEditingMember(null);setMemberFormOpen(true);setMemberMessage("");}}><Plus size={16}/> Tambah Anggota</button></div>
+              {memberMessage && <div className="inline-message">{memberMessage}</div>}
+              {memberFormOpen ? <form className="letter-form" onSubmit={saveMember}>
+                <div className="letter-form-heading"><div><h2>{editingMember?"Ubah Data Anggota":"Pendaftaran Anggota"}</h2><p>Nomor anggota dibuat otomatis setelah disimpan.</p></div><button type="button" className="secondary-button" onClick={()=>setMemberFormOpen(false)}><ArrowLeft size={15}/> Kembali</button></div>
+                <div className="letter-fields">
+                  <label className="field-wide">Nama Lengkap<input required maxLength={120} value={memberForm.full_name} onChange={e=>setMemberForm({...memberForm,full_name:e.target.value})} placeholder="Nama sesuai identitas"/></label>
+                  <label>NIK<input inputMode="numeric" maxLength={16} value={memberForm.national_id} onChange={e=>setMemberForm({...memberForm,national_id:e.target.value.replace(/\D/g,"")})} placeholder="16 digit NIK"/></label>
+                  <label>Nomor Telepon<input value={memberForm.phone} onChange={e=>setMemberForm({...memberForm,phone:e.target.value})} placeholder="Nomor HP aktif"/></label>
+                  <label className="field-wide">Alamat<textarea rows={2} value={memberForm.address} onChange={e=>setMemberForm({...memberForm,address:e.target.value})} placeholder="Alamat lengkap anggota"/></label>
+                  <label>Tanggal Bergabung<input type="date" required value={memberForm.join_date} onChange={e=>setMemberForm({...memberForm,join_date:e.target.value})}/></label>
+                  <label>Status Keanggotaan<select value={memberForm.status} onChange={e=>setMemberForm({...memberForm,status:e.target.value})}><option>Aktif</option><option>Nonaktif</option></select></label>
+                </div>
+                <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Anggota</button><button type="button" className="secondary-button" onClick={()=>{setMemberFormOpen(false);setEditingMember(null);}}>Batal</button></div>
+              </form> : <>
+                <div className="letter-toolbar"><div className="search-box"><Search size={16}/><input value={memberSearch} onChange={e=>setMemberSearch(e.target.value)} placeholder="Cari nama, nomor anggota, atau NIK..."/></div><span>{members.length} anggota terdaftar</span></div>
+                <div className="table-wrap"><table className="data-table"><thead><tr><th>Nomor Anggota</th><th>Nama Anggota</th><th>NIK</th><th>Tanggal Bergabung</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+                  {members.filter(m=>`${m.member_number} ${m.full_name} ${m.national_id}`.toLowerCase().includes(memberSearch.toLowerCase())).map(member=><tr key={member.id}><td><strong>{member.member_number}</strong></td><td>{member.full_name}</td><td>{member.national_id||"—"}</td><td>{member.join_date||"—"}</td><td><span className="letter-status">{member.status}</span></td><td><div className="table-actions"><button title="Unduh kartu anggota" onClick={()=>downloadMemberCard(member)}><ArrowDownToLine size={15}/></button><button title="Ubah" onClick={()=>editMember(member)}><Pencil size={15}/></button><button title="Hapus" onClick={()=>removeMember(member.id)}><Trash2 size={15}/></button></div></td></tr>)}
+                  {members.length===0 && <tr><td colSpan={6} className="table-empty">Belum ada anggota. Klik “Tambah Anggota” untuk mendaftarkan anggota pertama.</td></tr>}
+                </tbody></table></div>
+              </>}
+            </section></div>
           ) : active === "Pengaturan" ? (
             <div className="settings-grid">
               <section className="panel letter-settings-panel">
