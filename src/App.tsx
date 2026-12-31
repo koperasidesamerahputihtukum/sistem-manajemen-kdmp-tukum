@@ -53,7 +53,7 @@ function App() {
   const [saleMessage, setSaleMessage] = useState("");
   const emptySale = { sale_date:new Date().toISOString().slice(0,10), customer:"", payment_method:"Tunai", notes:"" };
   const [saleForm, setSaleForm] = useState(emptySale);
-  const [saleItems, setSaleItems] = useState<SaleItem[]>([{item_name:"",quantity:1,unit:"pcs",purchase_price:0,unit_price:0}]);
+  const [saleItems, setSaleItems] = useState<SaleItem[]>([{item_name:"",inventory_id:undefined,quantity:1,unit:"pcs",purchase_price:0,unit_price:0}]);
   const [memberSearch, setMemberSearch] = useState("");
   const [memberFormOpen, setMemberFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<number | null>(null);
@@ -104,6 +104,7 @@ function App() {
     }
     if (authenticated && active === "Pencatatan Penjualan") {
       window.koprima.listSales().then(setSales).catch(() => setSaleMessage("Gagal memuat data penjualan."));
+      window.koprima.listInventory().then(setInventory).catch(() => setSaleMessage("Gagal memuat data persediaan barang."));
     }
   }, [authenticated, active]);
 
@@ -149,6 +150,7 @@ function App() {
     event.preventDefault();
     try {
       await window.koprima.saveSale({...saleForm,items:saleItems,...(editingSale?{id:editingSale}:{})});
+      setInventory(await window.koprima.listInventory());
       setSales(await window.koprima.listSales());
       setSaleMessage(editingSale?"Transaksi berhasil diperbarui.":"Penjualan berhasil dicatat.");
       setSaleFormOpen(false); setEditingSale(null); setSaleForm(emptySale); setSaleItems([{item_name:"",quantity:1,unit:"pcs",purchase_price:0,unit_price:0}]);
@@ -161,7 +163,7 @@ function App() {
   }
   async function removeSale(id:number) {
     if(!window.confirm("Hapus transaksi penjualan ini?")) return;
-    try { await window.koprima.deleteSale(id); setSales(await window.koprima.listSales()); setSaleMessage("Transaksi berhasil dihapus."); }
+    try { await window.koprima.deleteSale(id); setSales(await window.koprima.listSales()); setInventory(await window.koprima.listInventory()); setSaleMessage("Transaksi berhasil dihapus."); }
     catch(error) { setSaleMessage(error instanceof Error?error.message:"Transaksi gagal dihapus."); }
   }
   const rupiah=(value:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(value||0);
@@ -541,10 +543,10 @@ function App() {
                       <div className="field-wide">
                         <div className="signer-editor-heading"><strong>Rincian Barang Terjual</strong><button type="button" className="secondary-button" onClick={()=>setSaleItems([...saleItems,{item_name:"",quantity:1,unit:"pcs",purchase_price:0,unit_price:0}])}><Plus size={15}/> Tambah Barang</button></div>
                         {saleItems.map((item,index)=><div className="signer-row sale-item-row" key={index}>
-                          <label>Nama Barang<input required value={item.item_name} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,item_name:e.target.value}:x))} placeholder="Nama barang"/></label>
-                          <label>Jumlah<input required type="number" min="0.01" step="any" value={item.quantity} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,quantity:Number(e.target.value)}:x))}/></label>
-                          <label>Satuan<input value={item.unit} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,unit:e.target.value}:x))} placeholder="pcs / kg / liter"/></label>
-                          <label>Harga Beli (Rp)<input required type="number" min="0" step="1" value={item.purchase_price??0} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,purchase_price:Number(e.target.value)}:x))}/></label>
+                          <label>Nama Barang<select required value={item.inventory_id||""} onChange={e=>{const selected=inventory.find(p=>p.id===Number(e.target.value));setSaleItems(saleItems.map((x,i)=>i===index?(selected?{...x,inventory_id:selected.id,item_name:selected.item_name,unit:selected.unit,purchase_price:selected.purchase_price,unit_price:selected.selling_price}:{...x,inventory_id:undefined,item_name:"",unit:"pcs",purchase_price:0,unit_price:0}):x));}}><option value="">Pilih barang dari persediaan</option>{inventory.filter(p=>p.stock>0 || p.id===item.inventory_id).map(p=><option key={p.id} value={p.id}>{p.item_name} — stok {p.stock} {p.unit}</option>)}</select></label>
+                          <label>Jumlah<input required type="number" min="0.01" max={inventory.find(p=>p.id===item.inventory_id)?.stock??0} step="any" value={item.quantity} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,quantity:Number(e.target.value)}:x))}/><small>Stok tersedia: {inventory.find(p=>p.id===item.inventory_id)?.stock??0} {item.unit}</small></label>
+                          <label>Satuan<input readOnly value={item.unit}/></label>
+                          <label>Harga Beli (Rp)<input readOnly value={item.purchase_price??0}/></label>
                           <label>Harga Jual (Rp)<input required type="number" min="0" step="1" value={item.unit_price} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,unit_price:Number(e.target.value)}:x))}/></label>
                           <div className="sale-line-total"><small>Subtotal</small><strong>{rupiah(item.quantity*item.unit_price)}</strong></div>
                           {saleItems.length>1 && <button type="button" className="table-icon-button" title="Hapus barang" onClick={()=>setSaleItems(saleItems.filter((_,i)=>i!==index))}><Trash2 size={16}/></button>}
