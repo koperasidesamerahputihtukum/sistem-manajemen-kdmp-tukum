@@ -65,7 +65,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (authenticated && (active === "Persuratan" || active === "Pengaturan")) {
+    if (authenticated) {
       window.koprima.getLetterSettings().then(value => setLetterSettings({ ...defaultLetterSettings, ...value })).catch(() => setSettingsMessage("Pengaturan kop surat gagal dimuat."));
     }
     if (authenticated && active === "Persuratan") {
@@ -170,7 +170,7 @@ function App() {
       {sidebarOpen && <button className="mobile-scrim" onClick={() => setSidebarOpen(false)} aria-label="Tutup menu" />}
       <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
-          <div className="brand-mark">K</div>
+          <div className="brand-mark">{letterSettings.logo_data_url ? <img src={letterSettings.logo_data_url} alt="Logo koperasi"/> : "K"}</div>
           <div><strong>KOPRIMA</strong><span>KDMP TUKUM</span></div>
           <button className="icon-button mobile-close" onClick={() => setSidebarOpen(false)} aria-label="Tutup"><X size={18} /></button>
         </div>
