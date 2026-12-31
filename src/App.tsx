@@ -49,6 +49,7 @@ function App() {
         if (!active) return;
         setInfo(appInfo);
         setAuthConfigured(status.configured);
+        setAuthenticated(Boolean(status.authenticated));
       })
       .catch((error: unknown) => {
         if (!active) return;
