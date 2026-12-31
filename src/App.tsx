@@ -40,6 +40,11 @@ function App() {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [businessUnits, setBusinessUnits] = useState<BusinessUnitRecord[]>([]);
   const [managementReportMessage, setManagementReportMessage] = useState("");
+  const [documents, setDocuments] = useState<DocumentRecord[]>([]);
+  const [documentSearch, setDocumentSearch] = useState("");
+  const [documentMessage, setDocumentMessage] = useState("");
+  const [documentBusy, setDocumentBusy] = useState(false);
+  const [documentForm, setDocumentForm] = useState({title:"",category:"Umum",description:"",file_name:"",mime_type:"",file_size:0,file_data_url:""});
   const [businessSearch, setBusinessSearch] = useState("");
   const [businessFormOpen, setBusinessFormOpen] = useState(false);
   const [editingBusiness, setEditingBusiness] = useState<number | null>(null);
@@ -107,6 +112,9 @@ function App() {
     if (authenticated && active === "Persuratan") {
       window.koprima.listLetters().then(setLetters).catch(() => setLetterMessage("Gagal memuat arsip surat."));
     }
+    if (authenticated && active === "Dokumentasi") {
+      window.koprima.listDocuments().then(setDocuments).catch(() => setDocumentMessage("Gagal memuat arsip dokumentasi."));
+    }
     if (authenticated && active === "Laporan Manajemen") {
       Promise.all([window.koprima.listMembers(),window.koprima.listSales(),window.koprima.listInventory(),window.koprima.listBusinessUnits(),window.koprima.getLetterSettings()]).then(([m,sa,inv,biz,settings])=>{setMembers(m);setSales(sa);setInventory(inv);setBusinessUnits(biz);setLetterSettings({...defaultLetterSettings,...settings});}).catch(()=>setManagementReportMessage("Sebagian data laporan gagal dimuat. Silakan buka kembali menu Laporan Manajemen."));
     }
@@ -142,6 +150,26 @@ function App() {
     catch(error) { setMemberMessage(error instanceof Error?error.message:"Data anggota gagal dihapus."); }
   }
 
+  async function saveDocument(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(!documentForm.file_data_url){setDocumentMessage("Pilih berkas yang akan diarsipkan.");return;}
+    setDocumentBusy(true);
+    try {
+      await window.koprima.saveDocument(documentForm);
+      setDocuments(await window.koprima.listDocuments());
+      setDocumentMessage("Dokumen berhasil disimpan ke arsip koperasi.");
+      setDocumentForm({title:"",category:"Umum",description:"",file_name:"",mime_type:"",file_size:0,file_data_url:""});
+    } catch(error) { setDocumentMessage(error instanceof Error?error.message:"Dokumen gagal disimpan."); }
+    finally { setDocumentBusy(false); }
+  }
+  async function removeDocument(id:number) {
+    if(!window.confirm("Hapus dokumen ini dari arsip?")) return;
+    try { await window.koprima.deleteDocument(id); setDocuments(await window.koprima.listDocuments()); setDocumentMessage("Dokumen berhasil dihapus."); }
+    catch(error) { setDocumentMessage(error instanceof Error?error.message:"Dokumen gagal dihapus."); }
+  }
+  function downloadDocument(item:DocumentRecord) {
+    const link=document.createElement("a"); link.href=item.file_data_url; link.download=item.file_name; document.body.appendChild(link); link.click(); link.remove();
+  }
   async function saveBusiness(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
@@ -562,6 +590,27 @@ function App() {
               <div className="table-wrap"><table className="data-table"><thead><tr><th>Indikator</th><th>Nilai</th></tr></thead><tbody><tr><td>Jumlah transaksi</td><td>{managementSales.length}</td></tr><tr><td>Omzet penjualan</td><td>{rupiah(managementRevenue)}</td></tr><tr><td>Modal barang terjual</td><td>{rupiah(managementCost)}</td></tr><tr><td>Estimasi laba kotor</td><td>{rupiah(managementRevenue-managementCost)}</td></tr></tbody></table></div>
               <div className="panel-heading section-subheading"><div><h2>Persediaan Perlu Perhatian</h2><p>Barang dengan stok sama dengan atau di bawah batas minimum.</p></div></div>
               <div className="table-wrap"><table className="data-table"><thead><tr><th>Barang</th><th>Stok</th><th>Minimum</th><th>Status</th></tr></thead><tbody>{managementLowStock.map(item=><tr key={item.id}><td>{item.item_name}</td><td>{item.stock} {item.unit}</td><td>{item.minimum_stock} {item.unit}</td><td><span className="letter-status">Perlu restok</span></td></tr>)}{managementLowStock.length===0&&<tr><td colSpan={4} className="table-empty">Tidak ada barang yang berada di bawah batas minimum.</td></tr>}</tbody></table></div>
+            </section></div>
+          ) : active === "Dokumentasi" ? (
+            <div className="members-module inventory-module"><section className="panel">
+              <div className="panel-heading"><div><h2>Dokumentasi Koperasi</h2><p>Simpan dan kelola foto kegiatan, surat, berita acara, laporan, serta dokumen penting koperasi.</p></div><Archive size={20}/></div>
+              {documentMessage&&<div className="inline-message">{documentMessage}</div>}
+              <form className="letter-form" onSubmit={saveDocument}>
+                <div className="letter-form-heading"><div><h2>Tambah Arsip Dokumentasi</h2><p>Berkas tersimpan pada database KOPRIMA dan dapat diunduh kembali.</p></div></div>
+                <div className="letter-fields">
+                  <label>Nama / Judul Dokumen<input required maxLength={150} value={documentForm.title} onChange={e=>setDocumentForm({...documentForm,title:e.target.value})} placeholder="Contoh: Rapat Anggota Tahunan 2026"/></label>
+                  <label>Kategori<select value={documentForm.category} onChange={e=>setDocumentForm({...documentForm,category:e.target.value})}><option>Umum</option><option>Foto Kegiatan</option><option>Surat</option><option>Berita Acara</option><option>Laporan</option><option>Legalitas</option><option>Keuangan</option><option>Keanggotaan</option><option>Unit Usaha</option><option>Lainnya</option></select></label>
+                  <label className="field-wide">Keterangan<textarea rows={2} maxLength={1000} value={documentForm.description} onChange={e=>setDocumentForm({...documentForm,description:e.target.value})} placeholder="Keterangan singkat dokumen (opsional)"/></label>
+                  <label className="field-wide">Pilih Berkas<input required type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.txt" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>1000000){setDocumentMessage("Ukuran maksimal setiap berkas adalah 1 MB.");e.target.value="";return;}const reader=new FileReader();reader.onload=()=>setDocumentForm(v=>({...v,file_name:file.name,mime_type:file.type||"application/octet-stream",file_size:file.size,file_data_url:String(reader.result||"")}));reader.onerror=()=>setDocumentMessage("Berkas gagal dibaca.");reader.readAsDataURL(file);}}/><small>Maksimal 1 MB. Format: PDF, Office, gambar, atau TXT.</small></label>
+                </div>
+                {documentForm.file_name&&<p className="report-hint">Berkas dipilih: <strong>{documentForm.file_name}</strong> ({(documentForm.file_size/1024).toFixed(1)} KB)</p>}
+                <div className="form-actions"><button type="submit" className="primary-button" disabled={documentBusy}><Save size={16}/> {documentBusy?"Menyimpan...":"Simpan ke Arsip"}</button><button type="button" className="secondary-button" onClick={()=>setDocumentForm({title:"",category:"Umum",description:"",file_name:"",mime_type:"",file_size:0,file_data_url:""})}>Kosongkan</button></div>
+              </form>
+              <div className="letter-toolbar"><div className="search-box"><Search size={16}/><input value={documentSearch} onChange={e=>setDocumentSearch(e.target.value)} placeholder="Cari judul, kategori, atau nama berkas..."/></div><span>{documents.length} dokumen tersimpan</span></div>
+              <div className="table-wrap"><table className="data-table"><thead><tr><th>Dokumen</th><th>Kategori</th><th>Keterangan</th><th>Ukuran</th><th>Tanggal Arsip</th><th>Aksi</th></tr></thead><tbody>
+                {documents.filter(d=>`${d.title} ${d.category} ${d.file_name} ${d.description}`.toLowerCase().includes(documentSearch.toLowerCase())).map(item=><tr key={item.id}><td><strong>{item.title}</strong><div className="inventory-subtext">{item.file_name}</div></td><td>{item.category}</td><td>{item.description||"—"}</td><td>{(item.file_size/1024).toFixed(1)} KB</td><td>{new Intl.DateTimeFormat("id-ID",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(item.created_at.replace(" ","T")+"Z"))}</td><td><div className="table-actions"><button title="Unduh dokumen" onClick={()=>downloadDocument(item)}><ArrowDownToLine size={15}/></button><button title="Hapus dokumen" onClick={()=>removeDocument(item.id)}><Trash2 size={15}/></button></div></td></tr>)}
+                {documents.length===0&&<tr><td colSpan={6} className="table-empty">Belum ada dokumentasi. Unggah berkas di atas untuk membuat arsip pertama.</td></tr>}
+              </tbody></table></div>
             </section></div>
           ) : active === "Administrasi Usaha" ? (
             <div className="members-module inventory-module"><section className="panel">
