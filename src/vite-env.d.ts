@@ -6,7 +6,7 @@ type LetterSettings = { id:number; organization_name:string; address:string; pho
 
 interface Window {
   koprima: {
-    getAuthStatus: () => Promise<{ configured: boolean }>;
+    getAuthStatus: () => Promise<{ configured: boolean; authenticated?: boolean }>;
     setupAdmin: (username: string, password: string) => Promise<{ success: boolean }>;
     login: (username: string, password: string) => Promise<{ success: boolean }>;
     getAppInfo: () => Promise<{
