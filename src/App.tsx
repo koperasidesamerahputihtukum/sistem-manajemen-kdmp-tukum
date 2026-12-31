@@ -111,7 +111,8 @@ function App() {
   }
 
   const closingText = "Demikian surat ini kami sampaikan, atas perhatiannya kami sampaikan terima kasih.";
-  const eventDay = letterForm.event_day || (letterForm.event_date ? new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(new Date(letterForm.event_date + "T00:00:00")) : "");
+  const eventDayValue = letterForm.event_day || (letterForm.event_date ? new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(new Date(letterForm.event_date + "T00:00:00")) : "");
+  const eventDay = eventDayValue ? "Hari: " + eventDayValue : "";
   const eventDetails = [
     eventDay,
     letterForm.event_date ? "Tanggal: " + new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(new Date(letterForm.event_date + "T00:00:00")) : "",
