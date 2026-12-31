@@ -38,6 +38,13 @@ function App() {
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [sales, setSales] = useState<SaleRecord[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [businessUnits, setBusinessUnits] = useState<BusinessUnitRecord[]>([]);
+  const [businessSearch, setBusinessSearch] = useState("");
+  const [businessFormOpen, setBusinessFormOpen] = useState(false);
+  const [editingBusiness, setEditingBusiness] = useState<number | null>(null);
+  const [businessMessage, setBusinessMessage] = useState("");
+  const emptyBusiness = { business_name:"", business_type:"Perdagangan", address:"", person_in_charge:"", phone:"", start_date:new Date().toISOString().slice(0,10), status:"Aktif", description:"" };
+  const [businessForm, setBusinessForm] = useState(emptyBusiness);
   const [inventorySearch, setInventorySearch] = useState("");
   const [inventoryFormOpen, setInventoryFormOpen] = useState(false);
   const [editingInventory, setEditingInventory] = useState<number | null>(null);
@@ -99,6 +106,9 @@ function App() {
     if (authenticated && active === "Persuratan") {
       window.koprima.listLetters().then(setLetters).catch(() => setLetterMessage("Gagal memuat arsip surat."));
     }
+    if (authenticated && active === "Administrasi Usaha") {
+      window.koprima.listBusinessUnits().then(setBusinessUnits).catch(() => setBusinessMessage("Gagal memuat data unit usaha."));
+    }
     if (authenticated && active === "Manajemen Persediaan") {
       window.koprima.listInventory().then(setInventory).catch(() => setInventoryMessage("Gagal memuat data persediaan."));
     }
@@ -128,6 +138,24 @@ function App() {
     catch(error) { setMemberMessage(error instanceof Error?error.message:"Data anggota gagal dihapus."); }
   }
 
+  async function saveBusiness(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await window.koprima.saveBusinessUnit({...businessForm,...(editingBusiness?{id:editingBusiness}:{})});
+      setBusinessUnits(await window.koprima.listBusinessUnits());
+      setBusinessMessage(editingBusiness?"Data unit usaha berhasil diperbarui.":"Unit usaha berhasil ditambahkan.");
+      setBusinessFormOpen(false); setEditingBusiness(null); setBusinessForm(emptyBusiness);
+    } catch(error) { setBusinessMessage(error instanceof Error?error.message:"Data unit usaha gagal disimpan."); }
+  }
+  function editBusiness(item:BusinessUnitRecord) {
+    setBusinessForm({business_name:item.business_name,business_type:item.business_type,address:item.address,person_in_charge:item.person_in_charge,phone:item.phone,start_date:item.start_date,status:item.status,description:item.description});
+    setEditingBusiness(item.id); setBusinessFormOpen(true); setBusinessMessage("");
+  }
+  async function removeBusiness(id:number) {
+    if(!window.confirm("Hapus data unit usaha ini?")) return;
+    try { await window.koprima.deleteBusinessUnit(id); setBusinessUnits(await window.koprima.listBusinessUnits()); setBusinessMessage("Unit usaha berhasil dihapus."); }
+    catch(error) { setBusinessMessage(error instanceof Error?error.message:"Unit usaha gagal dihapus."); }
+  }
   async function saveInventory(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
@@ -497,6 +525,36 @@ function App() {
                 )}
               </section>
             </div>
+          ) : active === "Administrasi Usaha" ? (
+            <div className="members-module inventory-module"><section className="panel">
+              <div className="panel-heading"><div><h2>Administrasi Usaha</h2><p>Kelola unit usaha koperasi, penanggung jawab, informasi operasional, dan status usaha.</p></div><button className="primary-button" onClick={()=>{setBusinessForm(emptyBusiness);setEditingBusiness(null);setBusinessFormOpen(true);setBusinessMessage("");}}><Plus size={16}/> Tambah Unit Usaha</button></div>
+              {businessMessage && <div className="inline-message">{businessMessage}</div>}
+              <div className="stats-grid sales-summary">
+                <div className="stat-card"><div className="stat-icon"><BriefcaseBusiness size={19}/></div><div className="stat-label">Total Unit Usaha</div><div className="stat-value">{businessUnits.length}</div><div className="stat-note">Terdaftar di koperasi</div></div>
+                <div className="stat-card"><div className="stat-icon"><Activity size={19}/></div><div className="stat-label">Usaha Aktif</div><div className="stat-value">{businessUnits.filter(x=>x.status==="Aktif").length}</div><div className="stat-note">Sedang beroperasi</div></div>
+                <div className="stat-card"><div className="stat-icon"><Archive size={19}/></div><div className="stat-label">Tidak Aktif</div><div className="stat-value">{businessUnits.filter(x=>x.status!=="Aktif").length}</div><div className="stat-note">Tidak sedang beroperasi</div></div>
+              </div>
+              {businessFormOpen ? <form className="letter-form" onSubmit={saveBusiness}>
+                <div className="letter-form-heading"><div><h2>{editingBusiness?"Ubah Unit Usaha":"Tambah Unit Usaha"}</h2><p>Masukkan identitas dan informasi pengelolaan unit usaha.</p></div><button type="button" className="secondary-button" onClick={()=>setBusinessFormOpen(false)}><ArrowLeft size={15}/> Kembali</button></div>
+                <div className="letter-fields">
+                  <label>Nama Unit Usaha<input required maxLength={120} value={businessForm.business_name} onChange={e=>setBusinessForm({...businessForm,business_name:e.target.value})} placeholder="Contoh: Toko Koperasi"/></label>
+                  <label>Jenis Usaha<select value={businessForm.business_type} onChange={e=>setBusinessForm({...businessForm,business_type:e.target.value})}><option>Perdagangan</option><option>Sembako</option><option>Pertanian</option><option>Peternakan</option><option>Jasa</option><option>Distribusi</option><option>Lainnya</option></select></label>
+                  <label>Penanggung Jawab<input value={businessForm.person_in_charge} onChange={e=>setBusinessForm({...businessForm,person_in_charge:e.target.value})} placeholder="Nama pengelola / penanggung jawab"/></label>
+                  <label>Nomor Telepon<input value={businessForm.phone} onChange={e=>setBusinessForm({...businessForm,phone:e.target.value})} placeholder="Nomor yang dapat dihubungi"/></label>
+                  <label className="field-wide">Alamat / Lokasi Usaha<input value={businessForm.address} onChange={e=>setBusinessForm({...businessForm,address:e.target.value})} placeholder="Alamat lengkap lokasi usaha"/></label>
+                  <label>Tanggal Mulai Usaha<input type="date" value={businessForm.start_date} onChange={e=>setBusinessForm({...businessForm,start_date:e.target.value})}/></label>
+                  <label>Status Usaha<select value={businessForm.status} onChange={e=>setBusinessForm({...businessForm,status:e.target.value})}><option>Aktif</option><option>Persiapan</option><option>Tidak Aktif</option></select></label>
+                  <label className="field-wide">Keterangan<textarea rows={4} value={businessForm.description} onChange={e=>setBusinessForm({...businessForm,description:e.target.value})} placeholder="Catatan kegiatan, jam operasional, atau keterangan lainnya"/></label>
+                </div>
+                <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Unit Usaha</button><button type="button" className="secondary-button" onClick={()=>{setBusinessForm(emptyBusiness);setEditingBusiness(null);setBusinessFormOpen(false);}}>Batal</button></div>
+              </form> : <>
+                <div className="letter-toolbar"><div className="search-box"><Search size={16}/><input value={businessSearch} onChange={e=>setBusinessSearch(e.target.value)} placeholder="Cari nama, jenis, penanggung jawab, atau alamat..."/></div><span>{businessUnits.length} unit usaha</span></div>
+                <div className="table-wrap"><table className="data-table"><thead><tr><th>Nama Unit Usaha</th><th>Jenis</th><th>Penanggung Jawab</th><th>Lokasi</th><th>Mulai</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+                  {businessUnits.filter(x=>`${x.business_name} ${x.business_type} ${x.person_in_charge} ${x.address}`.toLowerCase().includes(businessSearch.toLowerCase())).map(item=><tr key={item.id}><td><strong>{item.business_name}</strong>{item.phone&&<div className="inventory-subtext">{item.phone}</div>}</td><td>{item.business_type}</td><td>{item.person_in_charge||"—"}</td><td>{item.address||"—"}</td><td>{item.start_date||"—"}</td><td><span className="letter-status">{item.status}</span></td><td><div className="table-actions"><button title="Ubah" onClick={()=>editBusiness(item)}><Pencil size={15}/></button><button title="Hapus" onClick={()=>removeBusiness(item.id)}><Trash2 size={15}/></button></div></td></tr>)}
+                  {businessUnits.length===0 && <tr><td colSpan={7} className="table-empty">Belum ada unit usaha. Klik “Tambah Unit Usaha” untuk mencatat usaha koperasi.</td></tr>}
+                </tbody></table></div>
+              </>}
+            </section></div>
           ) : active === "Manajemen Persediaan" ? (
             <div className="members-module inventory-module"><section className="panel">
               <div className="panel-heading"><div><h2>Manajemen Persediaan</h2><p>Catat barang, stok tersedia, batas minimum, harga beli, dan harga jual koperasi.</p></div><button className="primary-button" onClick={()=>{setInventoryForm(emptyInventory);setEditingInventory(null);setInventoryFormOpen(true);setInventoryMessage("");}}><Plus size={16}/> Tambah Barang</button></div>
