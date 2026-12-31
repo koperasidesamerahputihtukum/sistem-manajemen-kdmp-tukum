@@ -40,6 +40,10 @@ function App() {
   const [editingLetter, setEditingLetter] = useState<number | null>(null);
   const [letterMessage, setLetterMessage] = useState("");
   const [paperSize, setPaperSize] = useState<"A4" | "F4">("A4");
+  const defaultLetterSettings: LetterSettings = { id:1, organization_name:"KOPERASI DESA MERAH PUTIH TUKUM", address:"Desa Tukum, Kecamatan Tekung, Kabupaten Lumajang", phone:"", email:"", village_line:"", logo_data_url:"", numbering_format:"{nomor}/KDMP-TKM/{bulan}/{tahun}", signatory:"" };
+  const [letterSettings, setLetterSettings] = useState<LetterSettings>(defaultLetterSettings);
+  const [settingsMessage, setSettingsMessage] = useState("");
+  const [generatedNumber, setGeneratedNumber] = useState("");
   const emptyLetter = { letter_type:"Keluar", subject:"", nature:"Biasa", attachment:"", recipient:"", event_day:"", event_date:"", event_time:"", event_place:"", body:"", signatory:"", status:"Draft" };
   const [letterForm, setLetterForm] = useState(emptyLetter);
 
@@ -60,6 +64,9 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (authenticated && (active === "Persuratan" || active === "Pengaturan")) {
+      window.koprima.getLetterSettings().then(value => setLetterSettings({ ...defaultLetterSettings, ...value })).catch(() => setSettingsMessage("Pengaturan kop surat gagal dimuat."));
+    }
     if (authenticated && active === "Persuratan") {
       window.koprima.listLetters().then(setLetters).catch(() => setLetterMessage("Gagal memuat arsip surat."));
     }
@@ -70,10 +77,9 @@ function App() {
     try {
       const saved = await window.koprima.saveLetter({ ...letterForm, ...(editingLetter ? { id: editingLetter } : {}) });
       setLetters(await window.koprima.listLetters());
-      setLetterMessage(editingLetter ? "Surat berhasil diperbarui." : `Surat ${saved.letter_number} berhasil disimpan.`);
-      setLetterForm(emptyLetter);
-      setEditingLetter(null);
-      setLetterFormOpen(false);
+      setGeneratedNumber(saved.letter_number);
+      setEditingLetter(saved.id);
+      setLetterMessage(`Surat ${saved.letter_number} berhasil disimpan. Pratinjau siap dicetak atau disimpan sebagai PDF.`);
     } catch (error) {
       setLetterMessage(error instanceof Error ? error.message : "Surat gagal disimpan.");
     }
@@ -83,6 +89,7 @@ function App() {
     setLetterForm({ letter_type:letter.letter_type, subject:letter.subject, nature:letter.nature, attachment:letter.attachment, recipient:letter.recipient, event_day:letter.event_day, event_date:letter.event_date, event_time:letter.event_time, event_place:letter.event_place, body:letter.body, signatory:letter.signatory, status:letter.status });
     setEditingLetter(letter.id);
     setLetterFormOpen(true);
+    setGeneratedNumber(letter.letter_number);
     setLetterMessage("");
   }
 
@@ -224,12 +231,12 @@ function App() {
               <section className="panel">
                 <div className="panel-heading">
                   <div><h2>Administrasi Persuratan</h2><p>Kelola surat masuk, surat keluar, dan arsip surat KDMP Tukum.</p></div>
-                  <button className="primary-button" onClick={() => { setLetterForm(emptyLetter); setEditingLetter(null); setLetterFormOpen(true); setLetterMessage(""); }}><Plus size={16}/> Buat Surat</button>
+                  <button className="primary-button" onClick={() => { setLetterForm(emptyLetter); setEditingLetter(null); setGeneratedNumber(""); setLetterFormOpen(true); setLetterMessage(""); }}><Plus size={16}/> Buat Surat</button>
                 </div>
                 {letterMessage && <div className="inline-message">{letterMessage}</div>}
                 {letterFormOpen ? (
                   <form className="letter-form" onSubmit={saveLetter}>
-                    <div className="letter-form-heading"><div><h2>{editingLetter ? "Ubah Surat" : "Buat Surat Baru"}</h2><p>Nomor surat dibuat otomatis saat disimpan.</p></div><button type="button" className="secondary-button" onClick={() => setLetterFormOpen(false)}><ArrowLeft size={15}/> Kembali ke arsip</button></div>
+                    <div className="letter-form-heading"><div><h2>{editingLetter ? "Ubah Surat" : "Buat Surat Baru"}</h2><p>Lengkapi data, simpan surat, lalu cetak hasil surat resmi dari pratinjau.</p></div><button type="button" className="secondary-button" onClick={() => setLetterFormOpen(false)}><ArrowLeft size={15}/> Kembali ke arsip</button></div>
                     <div className="letter-fields">
                       <label>Ukuran Kertas<select value={paperSize} onChange={e=>setPaperSize(e.target.value as "A4" | "F4")}><option value="A4">A4 (21 × 29,7 cm)</option><option value="F4">F4 / Folio (21,5 × 33 cm)</option></select></label>
                       <label>Jenis Surat<select value={letterForm.letter_type} onChange={e=>setLetterForm({...letterForm,letter_type:e.target.value})}><option>Keluar</option><option>Masuk</option></select></label>
@@ -248,11 +255,17 @@ function App() {
                     <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Surat</button><button type="button" className="secondary-button" onClick={()=>window.print()}><FileText size={16}/> Cetak / Simpan PDF</button><button type="button" className="secondary-button" onClick={()=>{setLetterForm(emptyLetter);setEditingLetter(null);setLetterFormOpen(false);}}>Batal</button></div>
                     <style>{`@page { size: ${paperSize === "F4" ? "21.5cm 33cm" : "A4"} portrait; margin: 20mm; }`}</style>
                     <article className="print-document">
-                      <header className="print-letterhead"><h1>KOPERASI DESA MERAH PUTIH TUKUM</h1><p>DESA TUKUM · KECAMATAN TEKUNG · KABUPATEN LUMAJANG</p><hr/></header>
-                      <div className="print-letter-meta"><p>Nomor: {editingLetter ? "Surat tersimpan" : "Nomor dibuat saat surat disimpan"}</p><p>Lampiran: {letterForm.attachment || "-"}</p><p>Perihal: {letterForm.subject || "-"}</p></div>
+                      <header className="print-letterhead">
+                        {letterSettings.logo_data_url && <img className="print-logo" src={letterSettings.logo_data_url} alt="Logo koperasi"/>}
+                        <h1>{letterSettings.organization_name}</h1><p>{letterSettings.address}</p>
+                        {letterSettings.village_line && <p>{letterSettings.village_line}</p>}
+                        {(letterSettings.phone || letterSettings.email) && <p>{[letterSettings.phone,letterSettings.email].filter(Boolean).join(" · ")}</p>}
+                        <hr/>
+                      </header>
+                      <div className="print-letter-meta"><p>Nomor: {generatedNumber || "Akan dibuat setelah disimpan"}</p><p>Lampiran: {letterForm.attachment || "-"}</p><p>Perihal: {letterForm.subject || "-"}</p></div>
                       <p>Kepada Yth.</p><p>{letterForm.recipient || "[Tujuan surat]"}</p><p>di Tempat</p>
                       <p>Dengan hormat,</p><div className="print-letter-body">{letterForm.body || "[Isi surat]"}</div>
-                      <div className="print-signature"><p>Tukum, {letterForm.event_date || "[Tanggal]"}</p><p>{letterForm.signatory || "[Nama Penandatangan]"}</p><br/><br/><p><strong>{letterForm.signatory || "[Nama Penandatangan]"}</strong></p></div>
+                      <div className="print-signature"><p>Tukum, {letterForm.event_date ? new Date(letterForm.event_date+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}) : "[Tanggal]"}</p><p>{letterForm.signatory || letterSettings.signatory || "[Jabatan Penandatangan]"}</p><br/><br/><p><strong>{letterForm.signatory || letterSettings.signatory || "[Nama Penandatangan]"}</strong></p></div>
                     </article>
                   </form>
                 ) : (
@@ -268,7 +281,21 @@ function App() {
             </div>
           ) : active === "Pengaturan" ? (
             <div className="settings-grid">
-              <section className="panel"><div className="panel-heading"><div><h2>Profil Koperasi</h2><p>Identitas Koperasi Desa Merah Putih Tukum</p></div><Settings size={19} /></div><div className="profile-preview"><div className="profile-logo">KDMP</div><div><strong>Koperasi Desa Merah Putih Tukum</strong><span>Kecamatan Tekung, Kabupaten Lumajang</span></div></div><p className="muted-text">Pengaturan detail profil dan kop surat akan dikembangkan pada tahap berikutnya.</p></section>
+              <section className="panel letter-settings-panel">
+                <div className="panel-heading"><div><h2>Pengaturan Kop Surat</h2><p>Identitas ini otomatis digunakan pada setiap surat yang dibuat.</p></div><FileText size={19}/></div>
+                <div className="letter-fields">
+                  <label className="field-wide">Nama Koperasi / Organisasi<input value={letterSettings.organization_name} onChange={e=>setLetterSettings({...letterSettings,organization_name:e.target.value})}/></label>
+                  <label className="field-wide">Alamat Lengkap<input value={letterSettings.address} onChange={e=>setLetterSettings({...letterSettings,address:e.target.value})}/></label>
+                  <label>Nomor Telepon<input value={letterSettings.phone} onChange={e=>setLetterSettings({...letterSettings,phone:e.target.value})}/></label>
+                  <label>Email<input value={letterSettings.email} onChange={e=>setLetterSettings({...letterSettings,email:e.target.value})}/></label>
+                  <label className="field-wide">Baris tambahan kop surat<input value={letterSettings.village_line} onChange={e=>setLetterSettings({...letterSettings,village_line:e.target.value})} placeholder="NIB, nomor badan hukum, atau keterangan lain"/></label>
+                  <label className="field-wide">Logo Koperasi<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>250000){setSettingsMessage("Ukuran logo maksimal 250 KB.");return;}const reader=new FileReader();reader.onload=()=>setLetterSettings({...letterSettings,logo_data_url:String(reader.result||"")});reader.readAsDataURL(file);}}/></label>
+                  <label>Nama / Jabatan Penandatangan<input value={letterSettings.signatory} onChange={e=>setLetterSettings({...letterSettings,signatory:e.target.value})}/></label>
+                </div>
+                {letterSettings.logo_data_url && <div className="logo-preview"><img src={letterSettings.logo_data_url} alt="Pratinjau logo"/><button type="button" className="secondary-button" onClick={()=>setLetterSettings({...letterSettings,logo_data_url:""})}>Hapus logo</button></div>}
+                {settingsMessage && <div className="inline-message">{settingsMessage}</div>}
+                <div className="form-actions"><button className="primary-button" onClick={async()=>{try{const saved=await window.koprima.saveLetterSettings(letterSettings);setLetterSettings({...defaultLetterSettings,...saved});setSettingsMessage("Kop surat berhasil disimpan dan akan digunakan pada surat berikutnya.");}catch(e){setSettingsMessage(e instanceof Error?e.message:"Gagal menyimpan kop surat.");}}}><Save size={16}/> Simpan Kop Surat</button></div>
+              </section>
               <section className="panel"><div className="panel-heading"><div><h2>Backup & Restore</h2><p>Pindahkan database antar laptop</p></div><Archive size={19} /></div><div className="backup-actions"><button className="primary-button" onClick={exportBackup}><ArrowDownToLine size={17} /> Ekspor Database</button><button className="secondary-button" onClick={importBackup}><ArrowUpFromLine size={17} /> Impor Database</button></div>{backupMessage && <div className="inline-message">{backupMessage}</div>}<p className="muted-text">Ekspor dan impor database SQLite. Backup dokumen menyeluruh akan disempurnakan pada tahap berikutnya.</p></section>
               <section className="panel"><div className="panel-heading"><div><h2>Informasi Penyimpanan</h2><p>Lokasi data pada perangkat ini</p></div><FolderOpen size={19} /></div><div className="path-box">{info?.databasePath ?? "Memuat lokasi database..."}</div><div className="path-box">{info?.documentsPath ?? "Memuat lokasi dokumen..."}</div></section>
               <section className="panel"><div className="panel-heading"><div><h2>Akun Admin</h2><p>Pengelolaan akun tunggal</p></div><ShieldCheck size={19} /></div><p className="muted-text">Sistem dirancang hanya untuk satu akun Admin. Pengaturan login dan penggantian kata sandi akan diselesaikan dalam Tahap 1.</p></section>
