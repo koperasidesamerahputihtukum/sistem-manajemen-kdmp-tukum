@@ -175,7 +175,7 @@ function App() {
     push(ascii("xref\n0 6\n0000000000 65535 f \n"));
     for(let i=1;i<=5;i++) push(ascii(String(offsets[i]).padStart(10,"0")+" 00000 n \n"));
     push(ascii("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF"));
-    const pdf=new Blob(chunks,{type:"application/pdf"});
+    const pdfBytes=new Uint8Array(length);\n    let cursor=0;\n    for(const chunk of chunks){pdfBytes.set(chunk,cursor);cursor+=chunk.length;}\n    const pdf=new Blob([pdfBytes.buffer as ArrayBuffer],{type:"application/pdf"});
     const url=URL.createObjectURL(pdf);
     const link=document.createElement("a"); link.href=url; link.download="Kartu-Anggota-"+member.member_number+".pdf";
     document.body.appendChild(link); link.click(); link.remove();
