@@ -91,7 +91,7 @@
 .print-signature{width:100%;margin:28px 0 0 auto;text-align:right;break-inside:avoid}
 .print-signature .signature-date{text-align:right;margin:0 0 8px}
 .print-signature .signature-primary{width:70%;margin-left:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
-.print-signature .signature-primary.signature-single{width:42%;grid-template-columns:1fr;margin-left:auto}
+.print-signature .signature-primary.signature-single{width:30%;grid-template-columns:1fr;margin-left:auto}
 .print-signature .signature-person{text-align:center}
 .print-signature .signature-knowing{width:70%;margin:24px 0 0 auto;display:flex;flex-direction:column;align-items:center;text-align:center}
 .print-signature .signature-third{width:50%;max-width:320px;margin:0 auto}
@@ -104,7 +104,7 @@
  .print-signature{width:100%;margin:28px 0 0 auto;text-align:right}
  .print-signature .signature-date{text-align:right}
  .print-signature .signature-primary{width:70%;margin-left:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
- .print-signature .signature-primary.signature-single{width:42%;grid-template-columns:1fr;margin-left:auto}
+ .print-signature .signature-primary.signature-single{width:30%;grid-template-columns:1fr;margin-left:auto}
  .print-signature .signature-knowing{width:70%;margin:24px 0 0 auto}
  .print-signature .signature-third{width:50%;max-width:320px;margin:0 auto}
 }
@@ -115,7 +115,7 @@
   .print-signature{width:100%;margin:18px 0 0;text-align:right}
  .print-signature .signature-date{text-align:right}
  .print-signature .signature-primary.signature-multiple{width:100%;margin-left:0;grid-template-columns:repeat(2,minmax(0,1fr))}
- .print-signature .signature-primary.signature-single{width:42%;margin-left:auto;grid-template-columns:1fr}
+ .print-signature .signature-primary.signature-single{width:30%;margin-left:auto;grid-template-columns:1fr}
  .print-signature .signature-knowing{width:100%;margin:24px 0 0;align-items:center}
  .print-signature .signature-third{width:50%;max-width:320px;margin:0 auto}
 }
@@ -153,8 +153,8 @@
 
 /* Satu penandatangan: tanggal, jabatan, dan nama sejajar dari tepi kiri dalam blok kanan */
 @media screen, print {
- .print-signature .signature-date{text-align:left;width:42%;margin-left:auto}
- .print-signature .signature-primary.signature-single{width:42%;margin-left:auto;display:flex;justify-content:flex-start}
+ .print-signature .signature-date{text-align:left;width:30%;margin-left:auto}
+ .print-signature .signature-primary.signature-single{width:30%;margin-left:auto;display:flex;justify-content:flex-start}
  .print-signature .signature-primary.signature-single .signature-person{width:100%;text-align:left}
  .print-signature .signature-primary.signature-single .signature-person p{text-align:left}
 }
