@@ -7,6 +7,7 @@ type BusinessUnitRecord = { id:number; business_name:string; business_type:strin
 type InventoryItem = { id:number; item_code:string; item_name:string; category:string; unit:string; stock:number; minimum_stock:number; purchase_price:number; selling_price:number; supplier:string; notes:string; created_at:string; updated_at:string };
 type SaleItem = { inventory_id?:number; item_name:string; quantity:number; unit:string; purchase_price:number; unit_price:number };
 type SaleRecord = { id:number; invoice_number:string; sale_date:string; customer:string; payment_method:string; items:SaleItem[]; total_amount:number; notes:string; created_at:string; updated_at:string };
+type DocumentRecord = { id:number; title:string; category:string; description:string; file_name:string; mime_type:string; file_size:number; file_data_url:string; created_at:string; updated_at:string };
 type LetterSettings = { id:number; organization_name:string; address:string; phone:string; email:string; village_line:string; logo_data_url:string; numbering_format:string; signatory:string };
 
 interface Window {
@@ -27,6 +28,9 @@ interface Window {
     importBackup: () => Promise<{ canceled: boolean; restored?: boolean; safetyCopy?: string }>;
     logActivity: (action: string, description: string) => Promise<boolean>;
     listLetters: () => Promise<LetterRecord[]>;
+    listDocuments: () => Promise<DocumentRecord[]>;
+    saveDocument: (payload: Partial<DocumentRecord>) => Promise<DocumentRecord>;
+    deleteDocument: (id:number) => Promise<{success:boolean}>;
     listMembers: () => Promise<MemberRecord[]>;
     listInventory: () => Promise<InventoryItem[]>;
     listBusinessUnits: () => Promise<BusinessUnitRecord[]>;
