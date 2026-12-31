@@ -174,3 +174,13 @@
 .sale-total-bar strong{font:800 18px 'Plus Jakarta Sans';color:#1e5838}
 @media(max-width:1050px){.sale-item-row{grid-template-columns:repeat(2,minmax(0,1fr))}.sale-line-total{align-self:end;padding:8px 0}.sales-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.sales-summary{grid-template-columns:1fr 1fr}.sale-item-row{grid-template-columns:1fr 1fr}.sale-total-bar{align-items:flex-start;flex-direction:column;gap:7px}}
+
+/* Laporan penjualan dan harga beli */
+.report-toolbar{display:flex;align-items:end;justify-content:space-between;gap:14px;margin:8px 0 18px;padding:13px;background:#f8faf8;border:1px solid #e7eee7;border-radius:8px}
+.report-toolbar>div{display:flex;gap:10px;flex-wrap:wrap}
+.report-toolbar label{display:flex;flex-direction:column;gap:6px;font-size:10px;font-weight:700;color:#536358}
+.report-toolbar input{height:36px;border:1px solid #dfe7e0;border-radius:7px;padding:0 9px;background:white;color:#26392d;font:11px 'DM Sans'}
+.report-hint{font-size:10px;color:#7b897e;margin:10px 0 0}
+.sale-item-row{grid-template-columns:minmax(130px,1.25fr) minmax(70px,.5fr) minmax(90px,.65fr) minmax(115px,.8fr) minmax(115px,.8fr) minmax(120px,auto) auto}
+@media(max-width:1050px){.sale-item-row{grid-template-columns:repeat(2,minmax(0,1fr))}.report-toolbar{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.report-toolbar,.report-toolbar>div{width:100%}.report-toolbar>div{display:grid;grid-template-columns:1fr 1fr}.report-toolbar .primary-button{width:100%;justify-content:center}.sale-item-row{grid-template-columns:1fr 1fr}}
