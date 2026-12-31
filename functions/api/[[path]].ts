@@ -80,6 +80,42 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
       }
       if(request.method==="DELETE") { const id=Number(url.searchParams.get("id")); if(!id)return json({error:"ID anggota tidak valid."},400); await env.DB.prepare("DELETE FROM members WHERE id=?").bind(id).run(); return json({success:true}); }
     }
+    if (path === "sales") {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS sales (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_number TEXT NOT NULL UNIQUE, sale_date TEXT NOT NULL, customer TEXT DEFAULT '', payment_method TEXT NOT NULL DEFAULT 'Tunai', items_json TEXT NOT NULL, total_amount REAL NOT NULL DEFAULT 0, notes TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      if (request.method === "GET") {
+        const result = await env.DB.prepare("SELECT id,invoice_number,sale_date,customer,payment_method,items_json,total_amount,notes,created_at,updated_at FROM sales ORDER BY sale_date DESC,id DESC").all();
+        return json((result.results || []).map((row:any) => ({...row,items:JSON.parse(String(row.items_json || "[]"))})));
+      }
+      if (request.method === "POST") {
+        const b = await request.json() as Record<string,unknown>;
+        const rawItems = Array.isArray(b.items) ? b.items : [];
+        const items = rawItems.map((raw:any) => ({item_name:String(raw.item_name || "").trim().slice(0,120),quantity:Number(raw.quantity),unit:String(raw.unit || "pcs").trim().slice(0,20),unit_price:Number(raw.unit_price)}));
+        if (!items.length || items.some(x=>!x.item_name || !Number.isFinite(x.quantity) || x.quantity<=0 || !Number.isFinite(x.unit_price) || x.unit_price<0)) return json({error:"Minimal satu barang harus diisi dengan jumlah dan harga yang valid."},400);
+        const saleDate=String(b.sale_date || ""), customer=String(b.customer || "").trim().slice(0,120), payment=String(b.payment_method || "Tunai");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(saleDate)) return json({error:"Tanggal penjualan tidak valid."},400);
+        const notes=String(b.notes || "").slice(0,1000), total=items.reduce((sum,x)=>sum+x.quantity*x.unit_price,0);
+        let id=Number(b.id || 0), invoice="";
+        if (id) {
+          const old=await env.DB.prepare("SELECT invoice_number FROM sales WHERE id=?").bind(id).first<{invoice_number:string}>();
+          if(!old) return json({error:"Transaksi penjualan tidak ditemukan."},404);
+          invoice=old.invoice_number;
+          await env.DB.prepare("UPDATE sales SET sale_date=?,customer=?,payment_method=?,items_json=?,total_amount=?,notes=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(saleDate,customer,payment,JSON.stringify(items),total,notes,id).run();
+        } else {
+          const year=saleDate.slice(0,4), seq=await env.DB.prepare("SELECT COUNT(*) AS n FROM sales WHERE invoice_number LIKE ?").bind("JUAL-"+year+"-%").first<{n:number}>(), number="JUAL-"+year+"-"+String(Number(seq?.n || 0)+1).padStart(4,"0");
+          invoice=number;
+          const result=await env.DB.prepare("INSERT INTO sales (invoice_number,sale_date,customer,payment_method,items_json,total_amount,notes) VALUES (?,?,?,?,?,?,?)").bind(invoice,saleDate,customer,payment,JSON.stringify(items),total,notes).run();
+          id=Number((result as {meta?:{last_row_id?:number}}).meta?.last_row_id || 0);
+        }
+        const saved=await env.DB.prepare("SELECT id,invoice_number,sale_date,customer,payment_method,items_json,total_amount,notes,created_at,updated_at FROM sales WHERE id=?").bind(id).first<any>();
+        return json({...saved,items:JSON.parse(String(saved?.items_json || "[]"))});
+      }
+      if (request.method === "DELETE") {
+        const id=Number(url.searchParams.get("id"));
+        if(!id) return json({error:"ID transaksi tidak valid."},400);
+        await env.DB.prepare("DELETE FROM sales WHERE id=?").bind(id).run();
+        return json({success:true});
+      }
+    }
     if (path === "letters" && request.method === "GET") {
       const result = await env.DB.prepare(`SELECT ${letterColumns} FROM letters ORDER BY id DESC`).all();
       return json(result.results);
