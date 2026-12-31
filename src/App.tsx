@@ -38,12 +38,15 @@ function App() {
   const [members, setMembers] = useState<MemberRecord[]>([]);
   const [sales, setSales] = useState<SaleRecord[]>([]);
   const [saleSearch, setSaleSearch] = useState("");
+  const todayForReport = new Date().toISOString().slice(0,10);
+  const [reportStart, setReportStart] = useState(todayForReport.slice(0,8)+"01");
+  const [reportEnd, setReportEnd] = useState(todayForReport);
   const [saleFormOpen, setSaleFormOpen] = useState(false);
   const [editingSale, setEditingSale] = useState<number | null>(null);
   const [saleMessage, setSaleMessage] = useState("");
   const emptySale = { sale_date:new Date().toISOString().slice(0,10), customer:"", payment_method:"Tunai", notes:"" };
   const [saleForm, setSaleForm] = useState(emptySale);
-  const [saleItems, setSaleItems] = useState<SaleItem[]>([{item_name:"",quantity:1,unit:"pcs",unit_price:0}]);
+  const [saleItems, setSaleItems] = useState<SaleItem[]>([{item_name:"",quantity:1,unit:"pcs",purchase_price:0,unit_price:0}]);
   const [memberSearch, setMemberSearch] = useState("");
   const [memberFormOpen, setMemberFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<number | null>(null);
@@ -119,12 +122,12 @@ function App() {
       await window.koprima.saveSale({...saleForm,items:saleItems,...(editingSale?{id:editingSale}:{})});
       setSales(await window.koprima.listSales());
       setSaleMessage(editingSale?"Transaksi berhasil diperbarui.":"Penjualan berhasil dicatat.");
-      setSaleFormOpen(false); setEditingSale(null); setSaleForm(emptySale); setSaleItems([{item_name:"",quantity:1,unit:"pcs",unit_price:0}]);
+      setSaleFormOpen(false); setEditingSale(null); setSaleForm(emptySale); setSaleItems([{item_name:"",quantity:1,unit:"pcs",purchase_price:0,unit_price:0}]);
     } catch(error) { setSaleMessage(error instanceof Error?error.message:"Transaksi gagal disimpan."); }
   }
   function editSale(sale:SaleRecord) {
     setSaleForm({sale_date:sale.sale_date,customer:sale.customer,payment_method:sale.payment_method,notes:sale.notes});
-    setSaleItems(sale.items.length?sale.items:[{item_name:"",quantity:1,unit:"pcs",unit_price:0}]);
+    setSaleItems(sale.items.length?sale.items:[{item_name:"",quantity:1,unit:"pcs",purchase_price:0,unit_price:0}]);
     setEditingSale(sale.id); setSaleFormOpen(true); setSaleMessage("");
   }
   async function removeSale(id:number) {
@@ -134,6 +137,26 @@ function App() {
   }
   const rupiah=(value:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(value||0);
   const saleTotal=saleItems.reduce((sum,item)=>sum+(Number(item.quantity)||0)*(Number(item.unit_price)||0),0);
+  const reportSales = sales.filter(s=>s.sale_date>=reportStart && s.sale_date<=reportEnd);
+  const reportRevenue = reportSales.reduce((sum,s)=>sum+s.items.reduce((v,i)=>v+(Number(i.quantity)||0)*(Number(i.unit_price)||0),0),0);
+  const reportCost = reportSales.reduce((sum,s)=>sum+s.items.reduce((v,i)=>v+(Number(i.quantity)||0)*(Number(i.purchase_price)||0),0),0);
+  const reportProfit = reportRevenue-reportCost;
+  function downloadSalesReport() {
+    if (!reportStart || !reportEnd || reportStart>reportEnd) { setSaleMessage("Periode laporan tidak valid. Periksa tanggal mulai dan akhir."); return; }
+    const safe=(value:unknown)=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]||ch));
+    const dateText=(value:string)=>new Intl.DateTimeFormat("id-ID",{day:"2-digit",month:"long",year:"numeric"}).format(new Date(value+"T00:00:00"));
+    const rows=reportSales.flatMap(s=>s.items.map((item,index)=>({invoice:s.invoice_number,date:s.sale_date,customer:s.customer||"Umum",item:item.item_name,quantity:item.quantity,unit:item.unit,purchase:Number(item.purchase_price)||0,price:Number(item.unit_price)||0,subtotal:(Number(item.quantity)||0)*(Number(item.unit_price)||0),cost:(Number(item.quantity)||0)*(Number(item.purchase_price)||0),index})));
+    const body=rows.length?rows.map(r=>`<tr><td>${safe(r.invoice)}</td><td>${safe(dateText(r.date))}</td><td>${safe(r.customer)}</td><td>${safe(r.item)}</td><td class="num">${safe(r.quantity)} ${safe(r.unit)}</td><td class="num">${safe(r.purchase.toLocaleString("id-ID"))}</td><td class="num">${safe(r.price.toLocaleString("id-ID"))}</td><td class="num">${safe(r.subtotal.toLocaleString("id-ID"))}</td><td class="num">${safe(r.cost.toLocaleString("id-ID"))}</td><td class="num">${safe((r.subtotal-r.cost).toLocaleString("id-ID"))}</td></tr>`).join(""):`<tr><td colspan="10" class="empty">Tidak ada transaksi pada periode ini.</td></tr>`;
+    const logo=letterSettings.logo_data_url?`<img class="logo" src="${letterSettings.logo_data_url}" alt="Logo koperasi">`:"";
+    const win=window.open("","_blank","width=1100,height=800");
+    if(!win){setSaleMessage("Jendela laporan diblokir browser. Izinkan pop-up untuk mengunduh laporan.");return;}
+    win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Penjualan KOPRIMA</title><style>
+      @page{size:21.5cm 33cm portrait;margin:1.3cm}*{box-sizing:border-box}body{font:10px Arial,sans-serif;color:#171717;margin:0}.kop{display:flex;align-items:center;gap:16px;border-bottom:4px double #222;padding:0 0 12px;margin-bottom:18px}.logo{width:78px;height:78px;object-fit:contain}.koptext{flex:1;text-align:center}.koptext h1{font-size:16px;margin:0 0 5px}.koptext p{font-size:10px;margin:3px 0}.report-title{text-align:center;margin:18px 0}.report-title h2{font-size:15px;margin:0 0 5px;text-decoration:underline}.report-title p{margin:4px 0}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:15px 0}.summary div{border:1px solid #777;padding:9px}.summary b{display:block;font-size:9px;margin-bottom:5px}.summary strong{font-size:12px}table{width:100%;border-collapse:collapse;font-size:8px}th,td{border:1px solid #555;padding:5px 4px;vertical-align:top}th{background:#eee;text-align:center}.num{text-align:right;white-space:nowrap}.empty{text-align:center;padding:20px}.foot{margin-top:12px;font-size:8px;text-align:right;color:#555}.sign{text-align:right;margin:30px 20px 0 0}.sign p{margin:3px}.sign strong{display:inline-block;margin-top:45px;text-decoration:underline}@media screen{body{padding:18px}.print{margin-bottom:12px;background:#1d5737;color:white;border:0;padding:9px 14px;border-radius:5px;cursor:pointer}}@media print{.print{display:none}}
+    </style></head><body><button class="print" onclick="window.print()">Cetak / Simpan sebagai PDF</button><header class="kop">${logo}<div class="koptext"><h1>${safe(letterSettings.organization_name)}</h1><p>${safe(letterSettings.address)}</p>${letterSettings.village_line?`<p>${safe(letterSettings.village_line)}</p>`:""}<p>${safe([letterSettings.phone,letterSettings.email].filter(Boolean).join(" · "))}</p></div></header><div class="report-title"><h2>LAPORAN PENJUALAN</h2><p>Periode: ${safe(dateText(reportStart))} s.d. ${safe(dateText(reportEnd))}</p></div><section class="summary"><div><b>OMZET / PENJUALAN</b><strong>Rp ${reportRevenue.toLocaleString("id-ID")}</strong></div><div><b>MODAL BARANG TERJUAL</b><strong>Rp ${reportCost.toLocaleString("id-ID")}</strong></div><div><b>KEUNTUNGAN KOTOR</b><strong>Rp ${reportProfit.toLocaleString("id-ID")}</strong></div></section><table><thead><tr><th>No. Transaksi</th><th>Tanggal</th><th>Pelanggan</th><th>Nama Barang</th><th>Jumlah</th><th>Harga Beli (Rp)</th><th>Harga Jual (Rp)</th><th>Omzet (Rp)</th><th>Modal (Rp)</th><th>Laba Kotor (Rp)</th></tr></thead><tbody>${body}</tbody></table><p class="foot">Jumlah transaksi: ${reportSales.length} · Jumlah rincian barang: ${rows.length}</p><div class="sign"><p>Tukum, ${safe(dateText(new Date().toISOString().slice(0,10)))}</p><p>Pengurus Koperasi</p><strong>(........................................)</strong></div></body></html>`);
+    win.document.close();
+    win.focus();
+    setSaleMessage("Laporan siap dicetak atau disimpan sebagai PDF melalui pilihan printer browser.");
+  }
 
   async function downloadMemberCard(member:MemberRecord) {
     const canvas = document.createElement("canvas");
@@ -446,12 +469,14 @@ function App() {
           ) : active === "Pencatatan Penjualan" ? (
             <div className="letters-module">
               <section className="panel">
-                <div className="panel-heading"><div><h2>Pencatatan Penjualan</h2><p>Catat transaksi dan pantau riwayat penjualan koperasi. Bukan aplikasi kasir.</p></div><button className="primary-button" onClick={()=>{setSaleForm(emptySale);setSaleItems([{item_name:"",quantity:1,unit:"pcs",unit_price:0}]);setEditingSale(null);setSaleFormOpen(true);setSaleMessage("");}}><Plus size={16}/> Catat Penjualan</button></div>
+                <div className="panel-heading"><div><h2>Pencatatan Penjualan</h2><p>Catat transaksi dan pantau riwayat penjualan koperasi. Bukan aplikasi kasir.</p></div><button className="primary-button" onClick={()=>{setSaleForm(emptySale);setSaleItems([{item_name:"",quantity:1,unit:"pcs",purchase_price:0,unit_price:0}]);setEditingSale(null);setSaleFormOpen(true);setSaleMessage("");}}><Plus size={16}/> Catat Penjualan</button></div>
                 {saleMessage && <div className="inline-message">{saleMessage}</div>}
+                <div className="report-toolbar"><div><label>Periode mulai<input type="date" value={reportStart} onChange={e=>setReportStart(e.target.value)}/></label><label>Periode akhir<input type="date" value={reportEnd} onChange={e=>setReportEnd(e.target.value)}/></label></div><button className="primary-button" onClick={downloadSalesReport}><ArrowDownToLine size={16}/> Unduh Laporan Penjualan</button></div>
                 <div className="stats-grid sales-summary">
                   <div className="stat-card"><div className="stat-icon"><ChartNoAxesCombined size={19}/></div><div className="stat-label">Total Nilai Penjualan</div><div className="stat-value">{rupiah(sales.reduce((sum,s)=>sum+s.total_amount,0))}</div><div className="stat-note">Seluruh transaksi tersimpan</div></div>
                   <div className="stat-card"><div className="stat-icon"><FileText size={19}/></div><div className="stat-label">Jumlah Transaksi</div><div className="stat-value">{sales.length}</div><div className="stat-note">Catatan penjualan</div></div>
                   <div className="stat-card"><div className="stat-icon"><CalendarDays size={19}/></div><div className="stat-label">Penjualan Bulan Ini</div><div className="stat-value">{rupiah(sales.filter(s=>s.sale_date.slice(0,7)===new Date().toISOString().slice(0,7)).reduce((sum,s)=>sum+s.total_amount,0))}</div><div className="stat-note">Berdasarkan tanggal transaksi</div></div>
+                  <div className="stat-card"><div className="stat-icon"><ChartNoAxesCombined size={19}/></div><div className="stat-label">Laba Kotor Tercatat</div><div className="stat-value">{rupiah(sales.reduce((sum,s)=>sum+s.items.reduce((v,i)=>v+(Number(i.quantity)||0)*((Number(i.unit_price)||0)-(Number(i.purchase_price)||0)),0),0))}</div><div className="stat-note">Dari harga beli yang diinput</div></div>
                 </div>
                 {saleFormOpen ? (
                   <form className="letter-form" onSubmit={saveSale}>
@@ -461,12 +486,13 @@ function App() {
                       <label>Nama Pembeli / Pelanggan<input value={saleForm.customer} onChange={e=>setSaleForm({...saleForm,customer:e.target.value})} placeholder="Opsional"/></label>
                       <label>Metode Pembayaran<select value={saleForm.payment_method} onChange={e=>setSaleForm({...saleForm,payment_method:e.target.value})}><option>Tunai</option><option>Transfer</option><option>QRIS</option><option>Kredit / Tempo</option><option>Lainnya</option></select></label>
                       <div className="field-wide">
-                        <div className="signer-editor-heading"><strong>Rincian Barang Terjual</strong><button type="button" className="secondary-button" onClick={()=>setSaleItems([...saleItems,{item_name:"",quantity:1,unit:"pcs",unit_price:0}])}><Plus size={15}/> Tambah Barang</button></div>
+                        <div className="signer-editor-heading"><strong>Rincian Barang Terjual</strong><button type="button" className="secondary-button" onClick={()=>setSaleItems([...saleItems,{item_name:"",quantity:1,unit:"pcs",purchase_price:0,unit_price:0}])}><Plus size={15}/> Tambah Barang</button></div>
                         {saleItems.map((item,index)=><div className="signer-row sale-item-row" key={index}>
                           <label>Nama Barang<input required value={item.item_name} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,item_name:e.target.value}:x))} placeholder="Nama barang"/></label>
                           <label>Jumlah<input required type="number" min="0.01" step="any" value={item.quantity} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,quantity:Number(e.target.value)}:x))}/></label>
                           <label>Satuan<input value={item.unit} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,unit:e.target.value}:x))} placeholder="pcs / kg / liter"/></label>
-                          <label>Harga Satuan (Rp)<input required type="number" min="0" step="1" value={item.unit_price} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,unit_price:Number(e.target.value)}:x))}/></label>
+                          <label>Harga Beli (Rp)<input required type="number" min="0" step="1" value={item.purchase_price??0} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,purchase_price:Number(e.target.value)}:x))}/></label>
+                          <label>Harga Jual (Rp)<input required type="number" min="0" step="1" value={item.unit_price} onChange={e=>setSaleItems(saleItems.map((x,i)=>i===index?{...x,unit_price:Number(e.target.value)}:x))}/></label>
                           <div className="sale-line-total"><small>Subtotal</small><strong>{rupiah(item.quantity*item.unit_price)}</strong></div>
                           {saleItems.length>1 && <button type="button" className="table-icon-button" title="Hapus barang" onClick={()=>setSaleItems(saleItems.filter((_,i)=>i!==index))}><Trash2 size={16}/></button>}
                         </div>)}
@@ -474,6 +500,7 @@ function App() {
                       <label className="field-wide">Catatan<textarea rows={2} value={saleForm.notes} onChange={e=>setSaleForm({...saleForm,notes:e.target.value})} placeholder="Catatan tambahan (opsional)"/></label>
                     </div>
                     <div className="sale-total-bar"><span>Total Penjualan</span><strong>{rupiah(saleTotal)}</strong></div>
+                    <p className="report-hint">Harga beli digunakan untuk menghitung modal dan laba kotor pada laporan penjualan.</p>
                     <div className="form-actions"><button type="submit" className="primary-button"><Save size={16}/> Simpan Transaksi</button><button type="button" className="secondary-button" onClick={()=>{setSaleFormOpen(false);setEditingSale(null);}}>Batal</button></div>
                   </form>
                 ) : (
