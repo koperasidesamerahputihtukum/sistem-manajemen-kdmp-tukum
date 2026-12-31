@@ -24,6 +24,7 @@ const navigation = [
 function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [authConfigured, setAuthConfigured] = useState<boolean | null>(null);
+  const [initializationError, setInitializationError] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -42,8 +43,18 @@ function App() {
   const [letterForm, setLetterForm] = useState(emptyLetter);
 
   useEffect(() => {
-    window.koprima.getAppInfo().then(setInfo);
-    window.koprima.getAuthStatus().then((status) => setAuthConfigured(status.configured));
+    let active = true;
+    Promise.all([window.koprima.getAppInfo(), window.koprima.getAuthStatus()])
+      .then(([appInfo, status]) => {
+        if (!active) return;
+        setInfo(appInfo);
+        setAuthConfigured(status.configured);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setInitializationError(error instanceof Error ? error.message : "Layanan KOPRIMA belum dapat dihubungi.");
+      });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -118,16 +129,16 @@ function App() {
   }
 
   if (authConfigured === null) {
-    return <div className="auth-screen"><div className="auth-card"><div className="brand-mark auth-mark">K</div><h1>KOPRIMA</h1><p>Menyiapkan keamanan aplikasi lokal...</p></div></div>;
+    return <div className="auth-screen"><div className="auth-card"><div className="brand-mark auth-mark">K</div><h1>KOPRIMA</h1><p>{initializationError ? "Layanan online belum siap." : "Menghubungkan ke layanan KOPRIMA..."}</p>{initializationError && <div className="auth-error">{initializationError}</div>}</div></div>;
   }
 
   if (!authenticated) {
     return <div className="auth-screen">
       <form className="auth-card" onSubmit={submitAuth}>
         <div className="brand-mark auth-mark">K</div>
-        <div className="auth-eyebrow">KDMP TUKUM · DESKTOP MANAGEMENT</div>
+        <div className="auth-eyebrow">KDMP TUKUM · SISTEM MANAJEMEN ONLINE</div>
         <h1>{authConfigured ? "Selamat Datang" : "Buat Akun Admin"}</h1>
-        <p>{authConfigured ? "Masuk untuk mengelola administrasi koperasi." : "Buat satu akun Admin utama untuk mengamankan KOPRIMA pada perangkat ini."}</p>
+        <p>{authConfigured ? "Masuk untuk mengelola administrasi koperasi." : "Buat satu akun Admin utama untuk mengamankan KOPRIMA."}</p>
         <label>Username</label>
         <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required minLength={4} maxLength={32} />
         <label>Password</label>
@@ -135,7 +146,7 @@ function App() {
         {!authConfigured && <><label>Konfirmasi Password</label><input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" required minLength={10} /><small>Password minimal 10 karakter.</small></>}
         {authError && <div className="auth-error">{authError}</div>}
         <button className="auth-submit" type="submit" disabled={authBusy}>{authBusy ? "Memproses..." : authConfigured ? "Masuk ke KOPRIMA" : "Buat Admin dan Masuk"}</button>
-        <div className="auth-local"><LockKeyhole size={14} /> Autentikasi tersimpan di database lokal</div>
+        <div className="auth-local"><LockKeyhole size={14} /> Akses khusus Admin · Database online</div>
       </form>
     </div>;
   }
@@ -163,7 +174,7 @@ function App() {
             </div>
           ))}
         </nav>
-        <div className="sidebar-footer"><ShieldCheck size={16} /><span>Mode lokal · Data di perangkat</span></div>
+        <div className="sidebar-footer"><ShieldCheck size={16} /><span>KOPRIMA · Akses Admin</span></div>
       </aside>
 
       <main className="main-area">
@@ -173,7 +184,7 @@ function App() {
             <div className="breadcrumb">KOPRIMA <span>/</span> {active}</div>
           </div>
           <div className="topbar-actions">
-            <div className="local-status"><span /> Offline Ready</div>
+            <div className="local-status"><span /> Online</div>
             <button className="icon-button" aria-label="Notifikasi"><Bell size={18} /></button>
             <div className="admin-chip"><div className="admin-avatar">A</div><div><strong>Administrator</strong><span>Admin Sistem</span></div><ChevronDown size={15} /></div>
           </div>
@@ -204,7 +215,7 @@ function App() {
                   <button onClick={() => setActive("Laporan Manajemen")}><BookOpen size={18} /><span>Laporan</span></button>
                 </div></section>
               </div>
-              <section className="panel system-panel"><div className="panel-heading"><div><h2>Status Sistem</h2><p>Informasi lingkungan aplikasi</p></div><ShieldCheck size={19} /></div><div className="system-details"><div><span>Status database</span><strong><i className="status-dot" /> SQLite Lokal</strong></div><div><span>Koneksi internet</span><strong>Tidak diperlukan</strong></div><div><span>Versi aplikasi</span><strong>{info?.version ?? "0.1.0"}</strong></div><div><span>Platform</span><strong>{info?.platform ?? "Windows"}</strong></div></div></section>
+              <section className="panel system-panel"><div className="panel-heading"><div><h2>Status Sistem</h2><p>Informasi lingkungan aplikasi</p></div><ShieldCheck size={19} /></div><div className="system-details"><div><span>Status database</span><strong><i className="status-dot" /> Cloudflare D1</strong></div><div><span>Koneksi internet</span><strong>Terhubung melalui internet</strong></div><div><span>Versi aplikasi</span><strong>{info?.version ?? "0.1.0"}</strong></div><div><span>Platform</span><strong>{info?.platform ?? "Windows"}</strong></div></div></section>
             </>
           ) : active === "Persuratan" ? (
             <div className="letters-module">
@@ -254,7 +265,7 @@ function App() {
           ) : (
             <section className="panel module-placeholder"><div className="placeholder-icon"><CircleHelp size={26} /></div><h2>Modul {active}</h2><p>Fondasi navigasi telah disiapkan. Fitur modul ini akan dibangun pada tahap pengembangan berikutnya.</p><span className="coming-soon">DALAM RENCANA PENGEMBANGAN</span></section>
           )}
-          <footer className="app-footer"><span>© {new Date().getFullYear()} KOPRIMA — KDMP Tukum</span><span>Local-First Desktop Application</span></footer>
+          <footer className="app-footer"><span>© {new Date().getFullYear()} KOPRIMA — KDMP Tukum</span><span>Sistem Manajemen Koperasi Online</span></footer>
         </div>
       </main>
     </div>
