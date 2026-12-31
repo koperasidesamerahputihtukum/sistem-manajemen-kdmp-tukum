@@ -4,7 +4,7 @@ import {
   BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronDown,
   CircleHelp, FileText, FolderOpen, LayoutDashboard, Menu,
   Package, Settings, ShieldCheck, Users, X, LockKeyhole,
-  Plus, Search, Pencil, Trash2, Printer, Save, ArrowLeft
+  Plus, Search, Pencil, Trash2, Save, ArrowLeft
 } from "lucide-react";
 
 type AppInfo = Awaited<ReturnType<typeof window.koprima.getAppInfo>>;
